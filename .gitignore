@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+runs/
+slurm-*.out
+*.pt
+*.joblib
+*.npz
+*.npy
+05_Kris/
+data_prepared_v2/
+results_kris_*/
