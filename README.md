@@ -52,6 +52,30 @@ An uncovered specimen in a partly covered cohort receives a missing score and em
 python evaluate_labels.py scores.tsv labels.tsv
 ```
 
+## Adapt the encoder
+
+For a new labeled endpoint, start by freezing the encoder and fitting a simple head to the 128 specimen coordinates. Fit preprocessing and the head on source studies. Evaluate it on separate patients and studies. A head trained on tumor-versus-healthy labels measures that endpoint only.
+
+The [full PyTorch package](https://github.com/ETao0202/OncoBiomeFM/releases/download/v1.0.0/OncoBiomeFM-v1.0.0-PyTorch.zip) includes the trainable encoder, masked reconstruction heads, schema and both fitted research heads. Unzip it into `pytorch_release/` in the cloned repository. To load the encoder for adaptation:
+
+```python
+import json
+from pathlib import Path
+import torch
+from profiles import prepare
+from v6_model import KrisEncoder
+
+release = Path("pytorch_release")
+schema = json.loads((release / "schema.json").read_text())
+encoder = KrisEncoder(schema)
+encoder.load_state_dict(torch.load(release / "encoder.pt", map_location="cpu", weights_only=True)["state"])
+encoder.eval()
+x, observed, coverage = prepare("examples/wgs.tsv", "WGS", schema)
+with torch.no_grad():
+    z, shared = encoder.encode(torch.from_numpy(x), torch.from_numpy(observed))
+print(z.shape, shared.shape)  # two specimens, 128 and 64 coordinates
+```
+
 ## Research artifacts
 
 The portable archive contains numeric inference tensors, fitted scoring-head parameters, and the schema. No OSC account or GPU is required. [Download the release](https://github.com/ETao0202/OncoBiomeFM/releases/tag/v1.0.0) · [External validation](validation/PROTOCOL.md) · [Training source](training/)
