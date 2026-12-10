@@ -11,3 +11,5 @@ slurm-*.out
 05_Kris/
 data_prepared_v2/
 results_kris_*/
+
+!weights/inference.npz

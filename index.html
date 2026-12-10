@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OncoBiomeFM · Fecal microbiome analysis</title><link rel="stylesheet" href="web/style.css"></head>
+<body><header><strong>OncoBiomeFM</strong><nav><a href="https://github.com/ETao0202/OncoBiomeFM#readme">Documentation</a> <a href="https://github.com/ETao0202/OncoBiomeFM/blob/main/MODEL_CARD.md">Model card</a></nav></header>
+<main><section class="intro"><h1>Explore a fecal<br>microbiome cohort.</h1><p>Generate tumor-versus-healthy research scores and reusable embeddings from a WGS or 16S abundance table. Your profiles are processed on this device.</p></section>
+<section class="tool"><div><h2>Abundance table</h2><p>CSV or TSV with taxon names and nonnegative abundances.</p>
+<label>Assay<select id="assay"><option>WGS</option><option>16S</option></select></label>
+<label>Taxa orientation<select id="axis"><option value="auto">Detect automatically</option><option value="rows">Taxa in rows</option><option value="columns">Taxa in columns</option></select></label>
+<label class="upload">Choose a table<input type="file" id="table" accept=".tsv,.csv,.txt,.tab"></label>
+<div class="actions"><button id="run" disabled>Run analysis</button><button id="demo" class="secondary">Try synthetic example</button></div></div>
+<div class="results"><h2>Results</h2><p id="status" role="status" aria-live="polite">Choose a table or try the example. The first run downloads the CPU runtime and model.</p>
+<div id="outputs" hidden><canvas id="hist" width="540" height="170" aria-label="Histogram of research scores from zero to one"></canvas><p id="coverage"></p><div class="downloads"><a id="scores" download="scores.tsv">Download scores</a><a id="embedding" download="embeddings.tsv">Download embeddings</a></div></div></div></section>
+<footer>For research use. The score has no established clinical cutoff. <a href="https://github.com/ETao0202/OncoBiomeFM">GitHub</a></footer></main>
+<script src="web/client.js" defer></script></body></html>
