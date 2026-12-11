@@ -3,5 +3,5 @@
   "Fig2_PanCancer_Benchmark.pdf": "PASS (fail=0, warn=0)",
   "Fig3_CrossAssay_HostProbes.pdf": "PASS (fail=0, warn=0)",
   "Fig4_Attribution_Biology.pdf": "PASS (fail=0, warn=0)",
-  "Fig5_External_FewShot_Transfer.pdf": "PASS (fail=0, warn=0)"
+  "Fig5_External_FewShot_Transfer.pdf": "FIX BEFORE DELIVERY (fail=1, warn=0)"
 }
