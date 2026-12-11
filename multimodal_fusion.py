@@ -1,174 +1,148 @@
-#!/usr/bin/env python3
-"""
-OncoBiomeFM Multimodal & Clinical Joint Modeling CLI.
-
-Combines frozen 128-dimensional OncoBiomeFM microbiome embeddings with clinical,
-demographic, immune, or metabolomic covariates under leak-free cross-validation
-(GroupKFold by study when study column is provided, else StratifiedKFold).
-
-Outputs:
-  1. Clinical-only AUROC
-  2. Microbiome-128d-only AUROC
-  3. Joint Multimodal Fusion AUROC & paired bootstrap delta-AUROC 95% CI
-  4. Confounder-adjusted Odds Ratio (aOR, 95% CI, Wald p-value) of the
-     out-of-fold standardized microbiome risk score controlling for clinical covariates.
-"""
+"""Nested study-group validation of clinical and microbiome late fusion."""
 import argparse
 import json
+import re
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
+from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
-from sklearn.model_selection import GroupKFold, StratifiedKFold
-from sklearn.pipeline import Pipeline
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.compose import ColumnTransformer
-import statsmodels.api as sm
+from scipy.optimize import minimize
+from scipy.special import expit
 
 
-def build_clinical_preprocessor(df_clin):
-    num_cols = [c for c in df_clin.columns if pd.api.types.is_numeric_dtype(df_clin[c])]
-    cat_cols = [c for c in df_clin.columns if c not in num_cols]
-    transformers = []
-    if num_cols:
-        transformers.append((
-            "num",
-            Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]),
-            num_cols,
-        ))
-    if cat_cols:
-        transformers.append((
-            "cat",
-            Pipeline([
-                ("imp", SimpleImputer(strategy="most_frequent")),
-                ("oh", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-            ]),
-            cat_cols,
-        ))
-    return ColumnTransformer(transformers)
+def clinical_transform(frame):
+    numeric = frame.select_dtypes(include="number").columns.tolist()
+    cats = [c for c in frame if c not in numeric]
+    return ColumnTransformer([
+        ("numeric", make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler()), numeric),
+        ("categorical", make_pipeline(SimpleImputer(strategy="constant",fill_value="missing"),
+                                     OneHotEncoder(handle_unknown="ignore",drop="first",sparse_output=False)),cats)])
 
 
-def paired_bootstrap_delta_auc(y, p_base, p_joint, n_boot=1000, seed=42):
-    rng = np.random.default_rng(seed)
-    n = len(y)
-    deltas = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, n, size=n)
-        if len(np.unique(y[idx])) < 2:
-            continue
-        deltas.append(roc_auc_score(y[idx], p_joint[idx]) - roc_auc_score(y[idx], p_base[idx]))
-    return float(np.percentile(deltas, 2.5)), float(np.percentile(deltas, 97.5))
+def predict(frame, y, train, test, c, clinical):
+    pre = clinical_transform(frame) if clinical else StandardScaler()
+    model = make_pipeline(pre,LogisticRegression(C=c,max_iter=2000,random_state=42))
+    model.fit(frame.iloc[train],y[train])
+    return model.decision_function(frame.iloc[test])
+
+
+def group_auc(y, pred, groups):
+    values = []
+    for g in np.unique(groups):
+        take = groups==g
+        if len(np.unique(y[take]))==2:
+            values.append(roc_auc_score(y[take],pred[take]))
+    if not values:
+        raise ValueError("No linked group with both outcomes")
+    return np.asarray(values)
+
+
+def evaluate(clinical, embedding, y, groups, n_splits):
+    n_groups=len(np.unique(groups))
+    if n_groups<3 or n_splits<2:
+        raise ValueError("Nested evaluation requires at least three linked groups and two folds")
+    oof=np.full((len(y),3),np.nan)
+    settings=[]
+    grid=(.01,.1,1.)
+    for tr,te in GroupKFold(min(n_groups,n_splits)).split(y,y,groups):
+        g=groups[tr]
+        if len(np.unique(g))<2:
+            raise ValueError("Insufficient inner groups")
+        inner=list(GroupKFold(min(n_splits,len(np.unique(g)))).split(tr,y[tr],g))
+        selected=[]
+        inner_pred=[]
+        for frame,is_clinical in [(clinical,True),(embedding,False)]:
+            candidates=[]
+            for c in grid:
+                p=np.empty(len(tr))
+                for a,b in inner:
+                    p[b]=predict(frame,y,tr[a],tr[b],c,is_clinical)
+                candidates.append((group_auc(y[tr],p,g).mean(),c,p))
+            _,c,p=max(candidates,key=lambda row:row[0])
+            selected.append(c)
+            inner_pred.append(p)
+        # Zero microbial weight is eligible, with ties resolved in its favor.
+        alpha=max((0.,.125,.25,.5,.75,1.),key=lambda a:group_auc(y[tr],(1-a)*inner_pred[0]+a*inner_pred[1],g).mean())
+        pc=predict(clinical,y,tr,te,selected[0],True)
+        pm=predict(embedding,y,tr,te,selected[1],False)
+        oof[te]=np.column_stack([pc,pm,(1-alpha)*pc+alpha*pm])
+        settings.append(dict(clinical_C=selected[0],microbial_C=selected[1],microbial_weight=alpha))
+    assert np.isfinite(oof).all()
+    aucs=np.vstack([group_auc(y,p,groups) for p in oof.T])
+    delta=aucs[2]-aucs[0]
+    if len(delta)<2:
+        raise ValueError("Need two estimable linked groups to summarize uncertainty")
+    ix=np.random.default_rng(42).integers(len(delta),size=(10000,len(delta)))
+    ci=np.quantile(delta[ix].mean(1),[.025,.975])
+    result=dict(n_samples=len(y),linked_groups=n_groups,estimable_groups=len(delta),nested_folds=settings,
+                auroc_clinical_only=aucs[0].mean(),auroc_microbiome_128d_only=aucs[1].mean(),
+                auroc_multimodal_joint=aucs[2].mean(),delta_auroc_vs_clinical=delta.mean(),
+                delta_auroc_bootstrap_95ci=ci.tolist())
+    # Association uses OOF microbial logits. Cluster-robust Wald inference
+    # conditions on those learned scores and can be unstable with few groups.
+    x=clinical_transform(clinical).fit_transform(clinical)
+    if np.std(oof[:,1])>0:
+        z=(oof[:,1]-np.mean(oof[:,1]))/np.std(oof[:,1])
+        design=np.column_stack([np.ones(len(y)),z,x])
+        if np.linalg.matrix_rank(design)==design.shape[1]:
+            def nll(beta):
+                logits=design@beta
+                return np.sum(np.logaddexp(0,logits)-y*logits),design.T@(expit(logits)-y)
+            fit=minimize(nll,np.zeros(design.shape[1]),method="L-BFGS-B",jac=True,
+                         options={"maxiter":2000,"ftol":1e-13,"gtol":1e-7})
+            prob=expit(design@fit.x)
+            info=design.T@((prob*(1-prob))[:,None]*design)
+            if fit.success and np.linalg.cond(info)<1e10:
+                bread=np.linalg.inv(info)
+                score=(y-prob)[:,None]*design
+                totals=np.stack([score[groups==g].sum(0) for g in np.unique(groups)])
+                correction=n_groups/(n_groups-1)*(len(y)-1)/(len(y)-design.shape[1])
+                se=np.sqrt(correction*(bread@totals.T@totals@bread)[1,1])
+                b=fit.x[1]
+                if np.isfinite(se) and se>0:
+                    result.update(adjusted_OR_per_SD_microbiome=float(np.exp(b)),adjusted_OR_95ci=np.exp([b-1.96*se,b+1.96*se]).tolist(),
+                                  adjusted_OR_pvalue=float(2*norm.sf(abs(b/se))))
+    if "adjusted_OR_per_SD_microbiome" not in result:
+        result["adjusted_OR_status"]="not estimable"
+    return result
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Multimodal fusion of frozen OncoBiomeFM 128d embeddings + clinical covariates")
-    ap.add_argument("--embeddings", required=True, help="TSV/CSV with sample_id and embedding columns (e.g. z0..z127 or emb_0..emb_127)")
-    ap.add_argument("--clinical", required=True, help="TSV/CSV with sample_id, label, optional study, and clinical feature columns")
-    ap.add_argument("--clinical-cols", required=True, help="Comma-separated list of clinical/multimodal covariate columns")
-    ap.add_argument("--study-col", default=None, help="Optional study/cohort column for GroupKFold (leave-study-group-out)")
-    ap.add_argument("--label-col", default="label", help="Binary 0/1 outcome column name")
-    ap.add_argument("--n-splits", type=int, default=5)
-    ap.add_argument("--out", default=None, help="Optional JSON summary output path")
-    args = ap.parse_args()
-
-    sep_e = "\t" if str(args.embeddings).endswith(".tsv") else ","
-    sep_c = "\t" if str(args.clinical).endswith(".tsv") else ","
-    emb = pd.read_csv(args.embeddings, sep=sep_e)
-    clin = pd.read_csv(args.clinical, sep=sep_c)
-
-    emb_cols = [c for c in emb.columns if c != "sample_id" and pd.api.types.is_numeric_dtype(emb[c])]
-    clin_cols = [c.strip() for c in args.clinical_cols.split(",") if c.strip()]
-    df = clin.merge(emb[["sample_id"] + emb_cols], on="sample_id", how="inner").replace([np.inf, -np.inf], np.nan).dropna(subset=[args.label_col] + emb_cols).reset_index(drop=True)
-
-    y = df[args.label_col].astype(int).to_numpy()
-    X_emb = df[emb_cols].to_numpy(dtype=float)
-    X_clin_df = df[clin_cols].copy()
-
-    if args.study_col and args.study_col in df.columns and df[args.study_col].nunique() >= 2:
-        n_splits = min(args.n_splits, int(df[args.study_col].nunique()))
-        splitter = GroupKFold(n_splits=n_splits).split(X_emb, y, groups=df[args.study_col].astype(str))
-        cv_mode = f"GroupKFold(n_splits={n_splits}, group={args.study_col})"
-    else:
-        splitter = StratifiedKFold(n_splits=args.n_splits, shuffle=True, random_state=42).split(X_emb, y)
-        cv_mode = f"StratifiedKFold(n_splits={args.n_splits})"
-
-    oof_clin = np.zeros(len(df), dtype=float)
-    oof_emb = np.zeros(len(df), dtype=float)
-    oof_joint = np.zeros(len(df), dtype=float)
-
-    for tr, te in splitter:
-        if len(np.unique(y[tr])) < 2:
-            continue
-        pre = build_clinical_preprocessor(X_clin_df.iloc[tr])
-        Xc_tr = pre.fit_transform(X_clin_df.iloc[tr])
-        Xc_te = pre.transform(X_clin_df.iloc[te])
-
-        sc_e = StandardScaler()
-        Xe_tr = sc_e.fit_transform(X_emb[tr])
-        Xe_te = sc_e.transform(X_emb[te])
-
-        m_c = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced")
-        m_c.fit(Xc_tr, y[tr])
-        oof_clin[te] = m_c.predict_proba(Xc_te)[:, 1]
-
-        m_e = LogisticRegression(C=0.1, max_iter=1000, class_weight="balanced")
-        m_e.fit(Xe_tr, y[tr])
-        oof_emb[te] = m_e.predict_proba(Xe_te)[:, 1]
-
-        # Late + standardized logit fusion prevents high-dim embedding from drowning low-dim clinical vars
-        eps = 1e-6
-        logit_e_tr = np.log(np.clip(m_e.predict_proba(Xe_tr)[:, 1], eps, 1 - eps) / np.clip(1 - m_e.predict_proba(Xe_tr)[:, 1], eps, 1 - eps))
-        logit_e_te = np.log(np.clip(oof_emb[te], eps, 1 - eps) / np.clip(1 - oof_emb[te], eps, 1 - eps))
-        Xj_tr = np.column_stack([Xc_tr, (logit_e_tr - logit_e_tr.mean()) / (logit_e_tr.std() + 1e-8)])
-        Xj_te = np.column_stack([Xc_te, (logit_e_te - logit_e_tr.mean()) / (logit_e_tr.std() + 1e-8)])
-        m_j = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced")
-        m_j.fit(Xj_tr, y[tr])
-        oof_joint[te] = m_j.predict_proba(Xj_te)[:, 1]
-
-    auc_clin = float(roc_auc_score(y, oof_clin))
-    auc_emb = float(roc_auc_score(y, oof_emb))
-    auc_joint = float(roc_auc_score(y, oof_joint))
-    ci_lo, ci_hi = paired_bootstrap_delta_auc(y, oof_clin, oof_joint)
-
-    # Confounder-adjusted Odds Ratio of standardized out-of-fold microbiome score
-    pre_full = build_clinical_preprocessor(X_clin_df)
-    Xc_full = pre_full.fit_transform(X_clin_df)
-    z_mb = (oof_emb - oof_emb.mean()) / (oof_emb.std() + 1e-8)
-    X_glm = sm.add_constant(np.column_stack([z_mb, Xc_full]))
-    try:
-        glm = sm.Logit(y, X_glm).fit(disp=False, method="bfgs", maxiter=200)
-        beta = float(glm.params[1])
-        se = float(glm.bse[1])
-        aor = float(np.exp(beta))
-        aor_lo = float(np.exp(beta - 1.96 * se))
-        aor_hi = float(np.exp(beta + 1.96 * se))
-        pval = float(2 * (1 - norm.cdf(abs(beta / se)))) if se > 0 else float("nan")
-    except Exception:
-        aor = aor_lo = aor_hi = pval = float("nan")
-
-    out = {
-        "n_samples": int(len(df)),
-        "n_cases": int(y.sum()),
-        "n_controls": int((y == 0).sum()),
-        "cv_mode": cv_mode,
-        "clinical_cols": clin_cols,
-        "n_embedding_dims": len(emb_cols),
-        "auroc_clinical_only": round(auc_clin, 4),
-        "auroc_microbiome_128d_only": round(auc_emb, 4),
-        "auroc_multimodal_joint": round(auc_joint, 4),
-        "delta_auroc_vs_clinical": round(auc_joint - auc_clin, 4),
-        "delta_auroc_bootstrap_95ci": [round(ci_lo, 4), round(ci_hi, 4)],
-        "adjusted_OR_per_SD_microbiome": round(aor, 4),
-        "adjusted_OR_95ci": [round(aor_lo, 4), round(aor_hi, 4)],
-        "adjusted_OR_pvalue": float(f"{pval:.3e}") if np.isfinite(pval) else None,
-    }
-    print(json.dumps(out, indent=2))
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ["embeddings","clinical","clinical-cols","study-col"]:
+        p.add_argument("--"+name,required=True)
+    p.add_argument("--label-col",default="label")
+    p.add_argument("--n-splits",type=int,default=5)
+    p.add_argument("--out",type=Path)
+    args=p.parse_args()
+    def read(path):
+        return pd.read_csv(path,sep="\t" if path.endswith(".tsv") else ",")
+    clin,emb=read(args.clinical),read(args.embeddings)
+    cov=[c.strip() for c in args.clinical_cols.split(",")]
+    if set(cov)&{args.study_col,args.label_col,"sample_id"}:
+        raise ValueError("Predictors contain group, identifier or target")
+    ec=[c for c in emb if re.fullmatch(r"(?:z_?|emb_)\d+",c)]
+    if len(ec)!=128:
+        raise ValueError("Expected 128 named fusion coordinates")
+    data=clin.merge(emb[["sample_id",*ec]],on="sample_id",validate="one_to_one").dropna(subset=[args.label_col,*ec])
+    y=data[args.label_col].to_numpy()
+    if set(y)!={0,1} or data[args.study_col].isna().any():
+        raise ValueError("Require binary outcomes and complete linked group identifiers")
+    r=evaluate(data[cov],data[ec],y,data[args.study_col].to_numpy(),args.n_splits)
+    r["n_embedding_dims"] = len(ec)
+    summary=json.dumps(r,indent=2,allow_nan=False)
     if args.out:
-        Path(args.out).write_text(json.dumps(out, indent=2) + "\n")
+        args.out.write_text(summary+"\n")
+    print(summary)
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     main()

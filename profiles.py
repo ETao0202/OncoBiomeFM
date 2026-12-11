@@ -14,12 +14,13 @@ def normalized(value):
     return re.sub(r"\s+", "_", value.strip()).casefold()
 
 
-def feature(raw, assay, lookup):
+def feature(raw, assay, lookup, genus_input=False):
     """Return the measurement domain and optional panel index; skip other ranks."""
     name = raw.strip()
     if name.startswith(("16S|", "WGS|", "ITS|")):
         parts = name.split("|", 2)
-        if len(parts) != 3 or parts[0] != assay or parts[1] not in (("B","F") if assay == "WGS" else ("B",)):
+        kingdoms={"WGS":("B","F"),"16S":("B",),"ITS":("F",)}
+        if len(parts) != 3 or parts[0] != assay or parts[1] not in kingdoms[assay]:
             raise ValueError(f"Feature {raw} is incompatible with {assay}.")
         return parts[1], lookup.get((parts[1], normalized(parts[2])))
     tokens = re.split(r"[|;]", name)
@@ -31,13 +32,17 @@ def feature(raw, assay, lookup):
             rank = (m[1] or RANKS[int(m[2])]).lower()
             ranks["k" if rank == "d" else rank] = m[3].strip()
     if ranks:
-        expected = "s" if assay == "WGS" else "g"
+        expected = "s" if assay == "WGS" and not genus_input else "g"
         if list(ranks)[-1] != expected:
             return None
         name = ranks[expected]
         kingdom = ranks.get("k", "").casefold()
         fungal = kingdom == "fungi" or ranks.get("p", "").casefold() in {
             "ascomycota","basidiomycota","mucoromycota","chytridiomycota","microsporidia"}
+        if assay=="ITS":
+            if kingdom in {"bacteria","archaea","viruses"}:
+                return None
+            return "F",lookup.get(("F",normalized(name)))
         if kingdom and kingdom != "bacteria" and not fungal:
             return None
     else:
@@ -45,6 +50,8 @@ def feature(raw, assay, lookup):
         if name.casefold() in {"unclassified","unknown","unmapped","unassigned"}:
             return None
     key = normalized(name)
+    if assay=="ITS":
+        return "F",lookup.get(("F",key))
     group = "F" if fungal or (("F", key) in lookup and ("B", key) not in lookup) else "B"
     if assay == "16S" and group != "B":
         return None
@@ -79,9 +86,9 @@ def read_table(path):
     return table
 
 
-def prepare(path, assay, schema, orientation="auto"):
-    if assay not in {"WGS","16S"}:
-        raise ValueError("Choose WGS or 16S.")
+def prepare(path, assay, schema, orientation="auto", genus_input=False):
+    if assay not in {"WGS","16S","ITS"}:
+        raise ValueError("Choose WGS, 16S or ITS.")
     lookup = {}
     for i, col in enumerate(schema["names"]):
         platform, group, taxon = col.split("|", 2)
@@ -98,7 +105,7 @@ def prepare(path, assay, schema, orientation="auto"):
             orientation = "columns"
         else:
             def hits(values):
-                return any((item := feature(str(v), assay, lookup)) is not None and item[1] is not None for v in values)
+                return any((item := feature(str(v), assay, lookup,genus_input)) is not None and item[1] is not None for v in values)
             rows, cols = hits(table.index), hits(table.columns)
             if rows == cols:
                 raise ValueError("Cannot infer orientation. Set --taxa-in-rows or --taxa-in-columns.")
@@ -113,7 +120,7 @@ def prepare(path, assay, schema, orientation="auto"):
     table.index.name = "sample_id"
     if not len(table) or not table.index.is_unique or any(not str(v).strip() for v in table.index):
         raise ValueError("Supply at least one specimen and unique, nonempty sample IDs.")
-    plans = [feature(name, assay, lookup) for name in table.columns]
+    plans = [feature(name, assay, lookup,genus_input) for name in table.columns]
     if not any(item is not None and item[1] is not None for item in plans):
         raise ValueError(f"No taxa matched the {assay} panel. Check rank, orientation and nomenclature.")
     matrix = np.zeros((len(table), len(schema["names"])), dtype=np.float32)
@@ -122,7 +129,10 @@ def prepare(path, assay, schema, orientation="auto"):
     matched_n = np.zeros_like(input_n)
     total_mass = np.zeros(len(table))
     matched_mass = np.zeros(len(table))
-    for group, flag in ([("B",0),("F",1)] if assay == "WGS" else [("B",2)]):
+    channels={"WGS":[("B",0),("F",1)],"16S":[("B",2)],"ITS":[("F",3)]}
+    if genus_input and assay=="WGS":
+        channels["WGS"]=[("B",0)]
+    for group, flag in channels[assay]:
         cols = [i for i,p in enumerate(plans) if p is not None and p[0] == group]
         if not cols: continue
         vals = table.iloc[:,cols].to_numpy(dtype=np.float32,copy=True)
@@ -136,7 +146,7 @@ def prepare(path, assay, schema, orientation="auto"):
         sums = vals.sum(1,keepdims=True)
         flags[:,flag] = sums[:,0] > 0
         vals /= np.where(sums > 0, sums, 1)
-        if group == "F":
+        if assay=="WGS" and group=="F":
             vals[vals < .01] = 0
             sums = vals.sum(1,keepdims=True)
             vals /= np.where(sums > 0,sums,1)

@@ -4,5 +4,6 @@ from score import arguments
 
 if __name__ == "__main__":
     a=arguments(__doc__)
-    _,emb=run(a.input,a.assay,a.release,a.orientation)
+    from entrypoints import embeddings
+    emb=embeddings(a)
     emb.to_csv(a.out,sep="\t",na_rep="NA")

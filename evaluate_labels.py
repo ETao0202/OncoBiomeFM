@@ -30,7 +30,16 @@ def evaluate(score_path, label_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scores")
-    parser.add_argument("labels")
+    parser.add_argument("scores", nargs="?")
+    parser.add_argument("labels", nargs="?")
+    parser.add_argument("--scores", dest="score_option")
+    parser.add_argument("--labels", dest="label_option")
     args = parser.parse_args()
-    evaluate(args.scores, args.labels)
+    if args.score_option is not None or args.label_option is not None:
+        if args.scores or args.labels or not (args.score_option and args.label_option):
+            parser.error("Supply both named paths together or supply two positional paths.")
+        evaluate(args.score_option, args.label_option)
+    elif args.scores and args.labels:
+        evaluate(args.scores, args.labels)
+    else:
+        parser.error("A score table and a label table are required.")

@@ -14,3 +14,5 @@ results_kris_*/
 
 !weights/inference.npz
 !weights/transfer_heads.npz
+
+!weights/tumor_site.npz

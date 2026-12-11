@@ -11,7 +11,7 @@ module load pytorch/2.8.0
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=2
 repo=$PWD
 project=${ONCOBIOME_PROJECT:-/fs/scratch/PCON0721/tao0202/OncoBiomeFM_work/OncoBiomeFM}
-release=${ONCOBIOME_RELEASE:-$project/results_kris_pandisease_v2/release}
+release=${ONCOBIOME_RELEASE:-$repo/weights}
 
 if [[ $# -eq 0 ]]; then
     out="runs/${SLURM_JOB_ID:?}"

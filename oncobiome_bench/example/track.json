@@ -1,0 +1,6 @@
+{
+  "name": "synthetic_example",
+  "manifest": "manifest.tsv",
+  "manifest_sha256": "05e16efc9a56284f036b43e629aee629c3347b4b1d748fcca5ae58bc9ec2802e",
+  "bootstrap_seed": 42
+}

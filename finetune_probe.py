@@ -1,5 +1,6 @@
-"""Freeze KrisEncoder and train a leak-free linear probe for any custom classification or regression task."""
+"""Train a frozen-embedding probe with optional study-held-out validation."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -21,14 +22,21 @@ from inference import DEFAULT_RELEASE, run
 
 
 def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT_RELEASE,
-              orientation="auto", task="auto", group_col=None, space="fused128", n_splits=5):
+              orientation="auto", task="auto", group_col=None, space="fused128", n_splits=5,
+              mode="linear",epochs=8,rank=4):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     qc, emb = run(input_tsv, assay, release, orientation)
-    labels = pd.read_csv(labels_tsv, sep="\t" if "\t" in Path(labels_tsv).read_text(encoding="utf-8-sig").splitlines()[0] else ",")
+    labels = pd.read_csv(labels_tsv, dtype=str, sep="\t" if "\t" in Path(labels_tsv).read_text(encoding="utf-8-sig").splitlines()[0] else ",")
     if "sample_id" not in labels.columns:
         labels = labels.rename(columns={labels.columns[0]: "sample_id"})
     labels = labels.set_index("sample_id")
+    if labels.index.hasnans or not labels.index.is_unique or (labels.index.str.strip()=="").any():
+        raise ValueError("Label file requires unique, nonempty sample IDs.")
+    if group_col and group_col not in labels:
+        raise ValueError(f"Requested group column is missing: {group_col}")
+    if target_col not in labels or n_splits<2:
+        raise ValueError("Specify an existing target and at least two splits.")
 
     prefix = "^shared_" if space == "shared64" else "^z_"
     X_df = emb.filter(regex=prefix)
@@ -40,10 +48,16 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
     ids = common[valid].to_numpy()
     y_ser = y_raw.iloc[np.flatnonzero(valid)]
     groups = labels.loc[ids, group_col].astype(str).to_numpy() if group_col and group_col in labels.columns else None
+    if len(X)<2:
+        raise ValueError("At least two scored and labeled samples are required.")
+    if groups is not None:
+        g=labels.loc[ids,group_col]
+        if g.isna().any() or g.str.strip().eq("").any() or g.nunique()<2:
+            raise ValueError("Grouped validation requires nonmissing IDs and at least two groups.")
 
     if task == "auto":
         y_num = pd.to_numeric(y_ser, errors="coerce")
-        if y_num.notna().all() and (pd.api.types.is_float_dtype(y_ser) or y_num.nunique() > 6):
+        if y_num.notna().all() and ((y_num % 1 != 0).any() and y_num.nunique()>2 or y_num.nunique()>6):
             task = "regression"
         elif y_ser.nunique() == 2:
             task = "binary"
@@ -65,7 +79,19 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
         cv_mode = f"KFold({k})"
 
     splits = list(splitter)
+    if task!="regression":
+        levels=set(y_ser.astype(str))
+        if len(levels)<2 or (task=="binary" and len(levels)!=2):
+            raise ValueError("Classification requires the declared number of outcome classes.")
+        if any(set(y_ser.iloc[tr].astype(str))!=levels for tr,_ in splits):
+            raise ValueError("At least one training fold lacks an outcome class. Review study support.")
     metrics = dict(task=task, space=space, assay=assay, cv=cv_mode, n_samples=int(len(X)))
+    if mode in {"lora","full"}:
+        if space!="fused128":raise ValueError("Encoder adaptation requires fused128.")
+        from adapt_encoder import adapt
+        return adapt(input_tsv,assay,release,orientation,ids,y_ser,splits,task,mode,out_dir,metrics,epochs,rank)
+    if mode!="linear": raise ValueError("Unknown fitting mode.")
+    binding=dict(assay=assay,mode=mode,base_sha256=hashlib.sha256((Path(release)/"inference.npz").read_bytes()).hexdigest())
 
     if task == "regression":
         y = pd.to_numeric(y_ser, errors="raise").to_numpy(dtype=np.float64)
@@ -85,9 +111,13 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
                        if groups is not None and len(np.unique(groups[tr])) >= 2
                        else KFold(n_splits=inner_k, shuffle=True, random_state=42).split(Xs))
                 isp = list(isp)
+                inner=[]
+                for it,va in isp:
+                    inner_scale=StandardScaler().fit(X[tr][it])
+                    inner.append((inner_scale.transform(X[tr][it]),y[tr][it],inner_scale.transform(X[tr][va]),y[tr][va]))
                 for a in alphas:
-                    maes = [mean_absolute_error(y[tr][va], Ridge(alpha=float(a), solver="lsqr").fit(Xs[it], yc[it]).predict(Xs[va]) + med)
-                            for it, va in isp]
+                    maes = [mean_absolute_error(yv,Ridge(alpha=float(a),solver="lsqr").fit(xt,yt).predict(xv))
+                            for xt,yt,xv,yv in inner]
                     if np.mean(maes) < best_mae:
                         best_mae, best_a = float(np.mean(maes)), float(a)
             chosen_alphas.append(best_a)
@@ -101,7 +131,7 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
         med_full = float(np.median(y))
         final_a = float(np.median(chosen_alphas))
         final_m = Ridge(alpha=final_a, solver="lsqr").fit(sc_full.transform(X), y - med_full)
-        np.savez(out_dir / "trained_head.npz", task=task, space=space, mean=sc_full.mean_, scale=sc_full.scale_,
+        np.savez(out_dir / "trained_head.npz", **binding, task=task, space=space, mean=sc_full.mean_, scale=sc_full.scale_,
                  coef=final_m.coef_, intercept=float(final_m.intercept_ + med_full), alpha=final_a)
     else:
         classes = sorted(y_ser.astype(str).unique().tolist())
@@ -128,7 +158,7 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
         pred_df.to_csv(out_dir / "oof_predictions.tsv", sep="\t", index=False)
         sc_full = StandardScaler().fit(X)
         final_clf = LogisticRegression(C=0.01, max_iter=1000, class_weight="balanced", random_state=42).fit(sc_full.transform(X), y_str)
-        np.savez(out_dir / "trained_head.npz", task=task, space=space, classes=np.asarray(final_clf.classes_),
+        np.savez(out_dir / "trained_head.npz", **binding, task=task, space=space, classes=np.asarray(final_clf.classes_,dtype=str),
                  mean=sc_full.mean_, scale=sc_full.scale_, coef=final_clf.coef_, intercept=final_clf.intercept_)
 
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
@@ -138,7 +168,10 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input", type=Path, required=True)
-    p.add_argument("--assay", choices=["WGS", "16S"], required=True)
+    p.add_argument("--assay", choices=["WGS", "16S","ITS"], required=True)
+    p.add_argument("--mode",choices=["linear","lora","full"],default="linear")
+    p.add_argument("--epochs",type=int,default=8)
+    p.add_argument("--rank",type=int,default=4)
     p.add_argument("--labels", type=Path, required=True, help="TSV/CSV with sample_id and target column.")
     p.add_argument("--target", required=True, help="Target column name in labels file.")
     p.add_argument("--group", default=None, help="Optional study/batch column for GroupKFold.")
@@ -153,7 +186,7 @@ def main():
     p.set_defaults(orientation="auto")
     a = p.parse_args()
     m = fit_probe(a.input, a.assay, a.labels, a.target, a.out_dir, a.release,
-                  a.orientation, a.task, a.group, a.space, a.splits)
+                  a.orientation, a.task, a.group, a.space, a.splits,a.mode,a.epochs,a.rank)
     print(json.dumps(m, indent=2))
 
 

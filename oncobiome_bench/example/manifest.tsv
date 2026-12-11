@@ -1,0 +1,7 @@
+fold	cell	sample_id	linked_group	label
+example_fold	cohort_A	synthetic_0	1	0
+example_fold	cohort_A	synthetic_1	1	1
+example_fold	cohort_B	synthetic_2	1	0
+example_fold	cohort_B	synthetic_3	1	1
+example_fold	cohort_C	synthetic_4	2	0
+example_fold	cohort_C	synthetic_5	2	1

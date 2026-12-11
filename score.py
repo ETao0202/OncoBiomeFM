@@ -23,6 +23,10 @@ def project_shared_cpu(x, schema):
 def score(input_tsv, assay, release=DEFAULT_RELEASE, orientation="auto",
           source_assay=None, space="auto", attributions=None, top_k=20):
     release = Path(release)
+    if assay == "ITS":
+        if source_assay is not None or space != "auto" or attributions is not None:
+            raise ValueError("ITS supports representation and coverage export only.")
+        return run(input_tsv, assay, release, orientation)[0]
     results, emb = run(input_tsv, assay, release, orientation)
     source = source_assay or assay
     if source not in {"WGS", "16S"}:
@@ -86,14 +90,12 @@ def score(input_tsv, assay, release=DEFAULT_RELEASE, orientation="auto",
 
     if attributions is not None:
         if space == "cross_v2":
-            # Explain using the shared64 component for IG attribution
-            attr_space = "shared64"
-            attr_coef = pack[f"{source}_shared64_coef"]
-            attr_intercept = float(pack[f"{source}_shared64_intercept"].item())
-        else:
-            attr_space = space
-            attr_coef = coef
-            attr_intercept = intercept
+            from hybrid_attribution import write_explanations
+            with np.load(release / "inference.npz", allow_pickle=False) as weights:
+                write_explanations(panel, schema, dict(weights), pack, assay, source,
+                                   mat @ coef + intercept, results.index, valid, top_k, attributions)
+            return results
+        attr_space, attr_coef, attr_intercept = space, coef, intercept
         import torch
         from attribution import explain, names
         from v6_model import KrisEncoder
@@ -137,14 +139,16 @@ def score(input_tsv, assay, release=DEFAULT_RELEASE, orientation="auto",
 def arguments(description, scoring=False):
     p = argparse.ArgumentParser(description=description)
     p.add_argument("--input", type=Path, required=True)
-    p.add_argument("--assay", choices=["WGS", "16S"], required=True)
+    p.add_argument("--assay", choices=["WGS", "16S", "ITS"], required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--release", type=Path, default=DEFAULT_RELEASE)
+    p.add_argument("--level",choices=["auto","species","genus"],default="auto")
     axis = p.add_mutually_exclusive_group()
     axis.add_argument("--taxa-in-rows", dest="orientation", action="store_const", const="rows")
     axis.add_argument("--taxa-in-columns", dest="orientation", action="store_const", const="columns")
     p.set_defaults(orientation="auto")
     if scoring:
+        p.add_argument("--task", choices=["tumor-control", "tumor-site"], default="tumor-control")
         p.add_argument("--source-assay", choices=["WGS", "16S"], help="Assay used to train the source-only research head.")
         p.add_argument("--space", choices=["auto", "fused128", "shared64", "cross_v2"], default="auto")
         p.add_argument("--attributions", type=Path, help="Output file for largest signed logit contributions (requires torch).")
@@ -154,4 +158,5 @@ def arguments(description, scoring=False):
 
 if __name__ == "__main__":
     a = arguments(__doc__, scoring=True)
-    score(a.input, a.assay, a.release, a.orientation, a.source_assay, a.space, a.attributions, a.top_k).to_csv(a.out, sep="\t", na_rep="NA")
+    from entrypoints import scores
+    scores(a).to_csv(a.out, sep="\t", na_rep="NA")

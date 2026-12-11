@@ -54,8 +54,9 @@ def run(path, assay, release=DEFAULT_RELEASE, orientation="auto"):
         for start in range(0,len(valid),128):
             ids = valid[start:start+128]
             z[ids], shared[ids] = cpu_encode(x[ids],flags[ids],schema,weights)
-        scaled = (z[valid].astype(float) - weights[assay+"_mean"]) / weights[assay+"_scale"]
-        scores[valid] = expit(scaled @ weights[assay+"_coef"] + weights[assay+"_intercept"])
+        if assay!="ITS":
+            scaled = (z[valid].astype(float) - weights[assay+"_mean"]) / weights[assay+"_scale"]
+            scores[valid] = expit(scaled @ weights[assay+"_coef"] + weights[assay+"_intercept"])
     else:
         import torch
         import joblib
@@ -64,13 +65,18 @@ def run(path, assay, release=DEFAULT_RELEASE, orientation="auto"):
         if saved["schema_sha256"] != hashlib.sha256(schema_bytes).hexdigest():
             raise ValueError("Weights and vocabulary do not match.")
         model = KrisEncoder(schema); model.load_state_dict(saved["state"]); model.eval()
-        scaler, head = joblib.load(release/f"{assay}_KrisFM.joblib")
+        if assay!="ITS":
+            scaler, head = joblib.load(release/f"{assay}_KrisFM.joblib")
         with torch.inference_mode():
             for start in range(0,len(valid),128):
                 ids = valid[start:start+128]
                 zz,ss = model.encode(torch.from_numpy(x[ids]),torch.from_numpy(flags[ids]))
                 z[ids],shared[ids]=zz.numpy(),ss.numpy()
-                scores[ids]=head.predict_proba(scaler.transform(z[ids]))[:,1]
+                if assay!="ITS":
+                    scores[ids]=head.predict_proba(scaler.transform(z[ids]))[:,1]
+    if assay=="ITS":
+        shared[:]=np.nan
+        qc["score_status"]="no_validated_ITS_head"
     qc.insert(0,"research_score",scores)
     emb=pd.DataFrame(np.column_stack([z,shared]),index=qc.index,
                      columns=[f"z_{i:03d}" for i in range(128)]+[f"shared_{i:03d}" for i in range(64)])
