@@ -83,3 +83,39 @@ The portable archive contains numeric inference tensors, fitted scoring-head par
 The original OSC jobs use the site's PyTorch module, the trusted original checkpoint and the Kris workspace. Run `sbatch --wait osc/run.sbatch` to replay both assays or append `--holdout` for the archived breast study. Training needs the original project data and environment.
 
 The MIT license covers this project's code and released inference weights. The cited resources and third-party models retain their own terms.
+
+## v6.1 Full-Feature CLI & Upgraded Cross-Assay Transfer
+
+All seven research workflows are now packaged directly in this repository (CPU-ready; PyTorch is only required for `--attributions`):
+
+1. **Pan-tumor research scoring + QC**:
+   ```bash
+   python score.py --input examples/wgs.tsv --assay WGS --out wgs_scores.tsv
+   ```
+2. **Exact single-sample taxon attribution (zero-residual logit decomposition)**:
+   ```bash
+   python score.py --input examples/wgs.tsv --assay WGS --out wgs_scores.tsv --attributions wgs_attr.tsv --top-k 20
+   ```
+3. **Upgraded cross-assay transfer (`WGS <-> 16S` via `cross_v2`: AssayNorm `shared64` + `CLR_shared`)**:
+   ```bash
+   python score.py --input examples/wgs.tsv --assay WGS --source-assay 16S --out 16s_to_wgs.tsv
+   python score.py --input examples/16s.tsv --assay 16S --source-assay WGS --out wgs_to_16s.tsv
+   ```
+4. **Export reusable 128d + 64d representations**:
+   ```bash
+   python embed.py --input examples/wgs.tsv --assay WGS --out wgs_embeddings.tsv
+   ```
+5. **Find most similar microbiome profiles (cosine similarity in 128d/64d space)**:
+   ```bash
+   python similar_samples.py --input examples/wgs.tsv --assay WGS --out similar.tsv --top-k 5
+   ```
+6. **Freeze encoder & fine-tune on any custom binary/multiclass/continuous phenotype (GroupKFold/StratifiedKFold CV)**:
+   ```bash
+   python finetune_probe.py --input examples/wgs.tsv --assay WGS --labels my_labels.tsv --target outcome --out-dir probe_out/
+   ```
+7. **Evaluate external labeled cohorts (AUROC / AP)**:
+   ```bash
+   python evaluate_labels.py --scores wgs_scores.tsv --labels my_labels.tsv
+   ```
+
+See `results_v61/Results_merged.md` for the full locked benchmark (including strict 4-family WGS TaxoMFM comparison: 0.695 vs 0.590, full-cohort adjusted OR = 2.256 [1.908–2.668], GroupKFold-CV host probes, and `cross_v2` transfer recovery).
