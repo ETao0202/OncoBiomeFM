@@ -119,3 +119,10 @@ All seven research workflows are now packaged directly in this repository (CPU-r
    ```
 
 See `results_v61/Results_merged.md` for the full locked benchmark (including strict 4-family WGS TaxoMFM comparison: 0.695 vs 0.590, full-cohort adjusted OR = 2.256 [1.908–2.668], GroupKFold-CV host probes, and `cross_v2` transfer recovery).
+
+## Foundation Lab Suite (v6.2 — NC Package)
+
+- **Nature Communications Manuscript & Audit**: `MANUSCRIPT_NC.md`, `PEER_REVIEW_AUDIT.md`, and 5 vector figures (`results_nc_package/figures/Fig1`–`Fig5`, all `PASS: fail=0, warn=0`).
+- **OncoBiome-Bench**: `oncobiome_bench/LEADERBOARD.md` and `oncobiome_bench/evaluate_benchmark.py` for zero-leakage benchmarking of external microbiome foundation models.
+- **Multimodal & Clinical Joint Modeling**: `multimodal_fusion.py` fuses frozen 128d embeddings with clinical/host/metabolomic covariates under leak-free GroupKFold/StratifiedKFold (incremental AUROC + confounder-adjusted aOR).
+- **Longitudinal & Intervention Trajectory Modeling**: `longitudinal_trajectory.py` quantifies paired pre/post latent shifts and pan-cancer dysbiosis axis displacement.
