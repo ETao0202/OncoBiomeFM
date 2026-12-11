@@ -13,3 +13,4 @@ data_prepared_v2/
 results_kris_*/
 
 !weights/inference.npz
+!weights/transfer_heads.npz

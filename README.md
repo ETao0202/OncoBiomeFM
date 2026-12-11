@@ -26,6 +26,28 @@ python -m pip install -r requirements-demo.txt
 python app.py
 ```
 
+### Transfer a classifier between assays
+
+`--assay` describes the input table. `--source-assay` selects the assay used to train the classifier. These examples use the shared-genus representation in opposite directions and run on a CPU with the standard requirements.
+
+```bash
+python score.py --assay 16S --source-assay WGS --space shared64 --input examples/16s.tsv --out wgs_to_16s.tsv
+python score.py --assay WGS --source-assay 16S --space shared64 --input examples/wgs.tsv --out 16s_to_wgs.tsv
+```
+
+`shared64` uses 64 shared-genus coordinates. `fused128` uses the complete 128-coordinate representation. With only `--assay`, scoring uses the original same-assay classifier. Selecting a source explicitly uses a classifier fitted on the subset with coverage for transfer evaluation. Cross-assay scores require a positive shared-genus signal. A shared-genus random forest scored higher in both directions in the held-family evaluation.
+
+### Explain an individual score
+
+Install PyTorch for signed integrated gradients. The following example writes each specimen's 20 largest contributions by absolute size. The same option works with a cross-assay classifier. The Colab notebook includes both workflows.
+
+```bash
+python -m pip install torch
+python score.py --assay WGS --input examples/wgs.tsv --out scores.tsv --attributions explanations.tsv --top-k 20
+```
+
+A positive contribution raises the model log odds relative to a healthy training reference. A negative contribution lowers them. `Native` labels refer to measured taxa, `Lineage` to taxonomic aggregates, and `Shared` to shared genera. The explanation includes the reference and sample logits, the reconstruction residual across all features, and an indicator for a fallback reference. Use the signs to interpret the classifier's score. A causal effect of a taxon requires independent evidence.
+
 ## Bring a cohort
 
 Supply CSV or TSV with one specimen per row or per column. Use unique, nonempty sample IDs and nonnegative counts or abundances. The loader preserves text IDs and detects common sample, taxonomy, OTU and MetaPhlAn headers. Use `--taxa-in-rows` or `--taxa-in-columns` to resolve ambiguous orientation. Provide the full measured profile for normalization.
@@ -78,7 +100,7 @@ print(z.shape, shared.shape)  # two specimens, 128 and 64 coordinates
 
 ## Research artifacts
 
-The portable archive contains numeric inference tensors, fitted scoring-head parameters, and the schema. No OSC account or GPU is required. [Download the release](https://github.com/ETao0202/OncoBiomeFM/releases/tag/v1.0.0) · [External validation](validation/PROTOCOL.md) · [Training source](training/)
+The portable release contains numeric inference tensors, fitted classifiers, healthy reference vectors and the taxonomy schema. It runs on a CPU without an OSC account. [Download the release](https://github.com/ETao0202/OncoBiomeFM/releases/tag/v1.1.0) · [External validation](validation/PROTOCOL.md) · [Training source](training/)
 
 The original OSC jobs use the site's PyTorch module, the trusted original checkpoint and the Kris workspace. Run `sbatch --wait osc/run.sbatch` to replay both assays or append `--holdout` for the archived breast study. Training needs the original project data and environment.
 
