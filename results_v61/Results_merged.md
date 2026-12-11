@@ -1,3 +1,5 @@
+> **Historical analysis.** This snapshot predates the specimen-overlap audit. Its cohort denominators, figures, performance claims and sign-off have been superseded. For software verification use the [public CPU audit](../validation/public_main_cpu.json).
+
 # KrisEncoder v6 across tumor families and sequencing assays (Merged Final Results)
 
 Completed analysis integrating the locked `results_kris_v6_extension/` benchmark and the zero-leakage methodological refinements in `results_kris_v6_fixes/`.

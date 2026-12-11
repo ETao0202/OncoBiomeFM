@@ -49,3 +49,7 @@ python audit_cpu.py . cpu-audit.json
 The cross-assay contribution table decomposes the score from the selected hybrid head. With a truncated table, add the reported omitted contribution once per specimen. Native integrated gradients require the optional PyTorch dependency. The grouped clinical fusion and longitudinal tools use the fused coordinates. The benchmark compares aligned predictions under a fixed study manifest. [Registered benchmark](oncobiome_bench/README.md)
 
 The [browser demo](https://etao0202.github.io/OncoBiomeFM/) processes WGS and 16S inputs on your device. Use `python app.py` for the offline interface.
+
+## Evidence versions
+
+The historical paper, figures and result snapshots in this repository predate the revised specimen-linkage analysis. The revised analysis treats repeated profiling of held-out specimens and newly recruited cohorts as distinct tests. Use the [CPU verification record](validation/public_main_cpu.json) and [registered benchmark protocol](oncobiome_bench/README.md) to check the public software.

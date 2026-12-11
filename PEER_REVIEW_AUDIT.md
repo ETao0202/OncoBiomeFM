@@ -1,3 +1,5 @@
+> **Historical analysis.** This snapshot predates the specimen-overlap audit. Its cohort denominators, figures, performance claims and sign-off have been superseded. For software verification use the [public CPU audit](validation/public_main_cpu.json).
+
 # OncoBiomeFM Nature Communications Pre-Submission Audit
 *(Structured using K-Dense `scientific-writing`, `scientific-critical-thinking`, and `scholar-evaluation` frameworks + `nature-skills` claim-evidence verification)*
 

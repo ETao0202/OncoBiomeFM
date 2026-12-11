@@ -1,3 +1,5 @@
+> **Historical analysis.** This snapshot predates the specimen-overlap audit. Its cohort denominators, figures, performance claims and sign-off have been superseded. For software verification use the [public CPU audit](validation/public_main_cpu.json).
+
 # A cross-assay pan-cancer gut microbiome foundation encoder transfers across unseen malignancies, sequencing platforms, and bioinformatics pipelines
 
 ## Abstract

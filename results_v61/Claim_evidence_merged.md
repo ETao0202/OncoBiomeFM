@@ -1,3 +1,5 @@
+> **Historical analysis.** This snapshot predates the specimen-overlap audit. Its cohort denominators, figures, performance claims and sign-off have been superseded. For software verification use the [public CPU audit](../validation/public_main_cpu.json).
+
 # Claim-to-Evidence Map (Merged Final Results)
 
 ## Transfer to an unseen tumor family
