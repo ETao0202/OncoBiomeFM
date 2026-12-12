@@ -5,6 +5,7 @@ const titles = {
   contributions: "Download contributions", site_weights: "Download site weights"
 };
 const assay = el("assay"), task = el("task"), table = el("table");
+let activeSource = "";
 
 function busy(value) {
   for (const control of [assay, el("axis"), table, el("demo")]) control.disabled = value;
@@ -17,6 +18,7 @@ function reset() {
   el("downloads").replaceChildren();
   el("preview").replaceChildren();
   el("outputs").hidden = true;
+  activeSource = "";
   el("help").hidden = false;
   el("status").textContent = "Try the example or choose a table and run the analysis. The first run loads the model.";
   busy(false);
@@ -49,6 +51,11 @@ function selectAssay() {
 
 async function start(demo) {
   reset();
+  if (demo) {
+    table.value = "";
+    el("axis").value = "auto";
+  }
+  activeSource = demo ? "Synthetic example" : table.files[0].name;
   busy(true);
   el("status").textContent = "Preparing the analysis…";
   try {
@@ -88,7 +95,7 @@ function histogram(bins) {
 
 function show(data) {
   const verb = task.value === "sites" ? "with site weights" : data.files.scores ? "scored" : "encoded";
-  el("status").textContent = data.valid + " of " + data.total + " samples " + verb + ".";
+  el("status").textContent = activeSource + " · " + data.valid + " of " + data.total + " samples " + verb + ".";
   el("coverage").textContent = "Median matched abundance: " + (100 * data.mass).toFixed(1) + "%.";
   const preview = el("preview");
   const head = preview.createTHead().insertRow();

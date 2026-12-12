@@ -23,7 +23,7 @@ label {display: block; font-size: .9rem; font-weight: 600; margin-top: 14px}
 select, input {width: 100%; margin-top: 5px; padding: 9px; border: 1px solid #a2b5ae; border-radius: 6px; background: #fcfdfa; color: #123b3c; font: inherit; font-weight: 400}
 #hint {margin: 6px 0 0; font-size: .86rem}
 #help {border-top: 1px solid #bfcec3; margin-top: 24px; padding-top: 22px; font-size: .94rem}
-#status {color: #153c36; margin-bottom: 6px}
+#status {overflow-wrap: anywhere; color: #153c36; margin-bottom: 6px}
 #coverage {font-size: .9rem; margin: 0 0 14px}
 table {width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; border-collapse: collapse}
 th, td {text-align: right; padding: 6px 0 6px 10px; border-bottom: 1px solid #bfcec3}
