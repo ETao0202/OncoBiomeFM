@@ -1,12 +1,12 @@
 # OncoBiomeFM model card
 
-[Web app](https://etao0202.github.io/OncoBiomeFM/) · [Examples](README.md#bring-your-data) · [Analysis guide](docs/workflows.md)
+[Encoder](README.md#reuse-the-encoder) · [Examples](README.md#bring-your-data) · [Analysis guide](docs/workflows.md)
 
 ## Intended use
 
 OncoBiomeFM encodes fecal microbial abundance profiles for research. The model accepts taxon abundances produced by a profiling pipeline. Raw reads, clinical histories and sample identifiers are outside its feature set.
 
-The [encoder](oncobiome/v6_model.py) combines measured taxa, their taxonomic lineages and bacterial genera shared between assays. The [pretraining procedure](oncobiome/pretrain.py) uses masked features and paired observations. The web app and Colab use the same [frozen parameters](weights/README.md).
+The [encoder](oncobiome/v6_model.py) combines measured taxa, their taxonomic lineages and bacterial genera shared between assays. The [pretraining procedure](oncobiome/pretrain.py) uses masked features and paired observations. The Python package and notebook load the [frozen parameters](weights/README.md) included with the code.
 
 | Input | Native vocabulary | Interpretation |
 |---|---|---|

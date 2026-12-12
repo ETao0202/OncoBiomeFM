@@ -1,6 +1,6 @@
 # Frozen model files
 
-The [web app](https://etao0202.github.io/OncoBiomeFM/) and [notebook](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb) load these files automatically.
+The [Python package](../README.md#reuse-the-encoder) and [notebook](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb) load these files automatically.
 
 | File | Contents |
 |---|---|

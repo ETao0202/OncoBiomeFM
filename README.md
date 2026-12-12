@@ -1,27 +1,50 @@
 # OncoBiomeFM
 
-**[Open OncoBiomeFM in your browser ↗](https://etao0202.github.io/OncoBiomeFM/)** · [Run the Colab notebook](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb) · [Research workflows](docs/workflows.md) · [Model card](MODEL_CARD.md)
+**A pretrained gut microbiome encoder for cross-study and cross-assay cancer research.**
 
-OncoBiomeFM is a pretrained gut microbiome encoder for cancer research. It turns fecal microbial abundance tables into numerical profiles called *embeddings*. Use them to compare samples across studies, transfer a research score between WGS and 16S, or study an outcome in your own cohort.
+[Frozen weights](weights/README.md) · [Python notebook](notebooks/OncoBiomeFM.ipynb) · [Open in Colab](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb) · [Research workflows](docs/workflows.md) · [Model card](MODEL_CARD.md)
 
-## Try it without an account
+OncoBiomeFM converts fecal microbial abundance tables into reusable sample embeddings. Use the **128-dimensional fused representation** to retain information at the measured taxonomic resolution. Use the **64-dimensional shared representation** to compare WGS and 16S samples through 163 bacterial genera.
 
-1. Open the [web app](https://etao0202.github.io/OncoBiomeFM/) and select **Try synthetic example**. The first run loads the model.
-2. Check the two sample scores and matched abundance. Select **Download scores** or **Download embeddings** to save a TSV.
-3. To see which genera contribute to a cross-assay score, choose **Transfer and explain** and run the example again. **Download contributions** gives the signed contributions for each sample.
+## Reuse the encoder
 
-The web app processes your table in the browser. No installation or sign-in is required. The optional Colab notebook runs on Google infrastructure.
+The [notebook](notebooks/OncoBiomeFM.ipynb) runs on a CPU with the published weights. Choose **Runtime → Run all** in Colab to extract embeddings, fit a predictor and apply it to new samples. The examples use synthetic data.
+
+From the repository root with the [Python dependencies](requirements-cpu.txt) installed, you can also call the encoder directly.
+
+```python
+from oncobiome import run
+
+coverage, embeddings = run("examples/cohort_wgs.tsv", "WGS")
+fused = embeddings.filter(regex="^z_")
+shared = embeddings.filter(regex="^shared_")
+print(fused.shape, shared.shape)  # (48, 128) (48, 64)
+```
+
+### Fit a predictor for your own outcome
+
+The example below fits a linear classifier on frozen WGS embeddings. Each fold holds out one of six study groups. Replace the [abundances](examples/cohort_wgs.tsv) and [labels](examples/cohort_meta.tsv) with your own tables, matching rows by `sample_id`.
+
+```bash
+python finetune_probe.py --assay WGS --input examples/cohort_wgs.tsv \
+  --labels examples/cohort_meta.tsv --target label --task binary \
+  --group study --splits 6 --out-dir runs/probe
+python predict_probe.py --assay WGS --input examples/wgs.tsv \
+  --head runs/probe/trained_head.npz --out runs/probe/predictions.tsv
+```
+
+Use `oof_predictions.tsv` to inspect predictions for held-out samples. The saved head uses all training rows. Evaluate that final fit on an independent cohort. The synthetic labels serve only to test the workflow. [Multiclass, regression and fine-tuning options](docs/workflows.md#fit-and-reuse-a-probe)
 
 ## Bring your data
 
-Choose the assay and taxonomic resolution, select a CSV or TSV file and click **Run analysis**. Use one sample per row, unique IDs in the first column and nonnegative abundances. For transposed tables, select **Taxa in rows**. [See input formats](docs/workflows.md#input-formats).
+Supply one CSV or TSV per assay with unique sample IDs and nonnegative abundances. Keep labels and covariates in a separate table. [Input formats and taxonomic coverage](docs/workflows.md#input-formats)
 
-| Example table | Embeddings | Additional analyses in the browser |
+| Example input | Available embeddings | Research outputs |
 |---|---|---|
 | [WGS species](examples/roseburia.csv) · bacteria and optional fungi | Fused 128 and shared 64 | Research score, transfer from 16S, site weights |
 | [16S bacterial genera](examples/16s.tsv) | Fused 128 and shared 64 | Research score, transfer from WGS, site weights |
 | [WGS bacterial genera](examples/wgs_genus.tsv) | Shared 64 | Genus-based score, transfer from 16S |
-| [ITS fungal genera](examples/its.tsv) | Fused 128 | Coverage only |
+| [ITS fungal genera](examples/its.tsv) | Fused 128 | Embeddings and coverage |
 
 **Research use only.** The score measures similarity to tumor-associated profiles in the training data. It has no validated clinical cutoff. Use site weights only for comparisons among samples with known tumors. Check [taxonomic coverage](docs/workflows.md#check-coverage) before interpreting any comparison.
 

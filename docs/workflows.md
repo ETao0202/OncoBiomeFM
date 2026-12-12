@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [Inputs](#input-formats) · [Retrieval](#find-similar-samples) · [Transfer](#transfer-and-explain-a-score) · [Custom outcomes](#fit-and-reuse-a-probe) · [Tests](#verify-the-software)
 
-Open [OncoBiomeFM in Colab](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb), run the first code cell to define `package`, then run `%cd {package}` in a new cell.
+Run these examples from the repository root with the [CPU dependencies](../requirements-cpu.txt) installed. For a hosted runtime, open [OncoBiomeFM in Colab](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb), run the first code cell to define `package`, then run `%cd {package}` in a new cell.
 
-For each Bash block below, start a new code cell with `%%bash` on the first line and paste the commands underneath. Run this first block once to create the output folder. Repeating a command can replace files with the same name.
+In Colab, start each shell cell with `%%bash` and paste the commands underneath. Run this first block once to create the output folder. Repeating a command can replace files with the same name.
 
 ```bash
 mkdir -p runs
@@ -110,7 +110,7 @@ A probe is a supervised model fitted to frozen embeddings. The [example abundanc
 ```bash
 python finetune_probe.py --assay WGS --input examples/cohort_wgs.tsv \
   --labels examples/cohort_meta.tsv --target label --task binary \
-  --group study --mode linear --out-dir runs/binary
+  --group study --splits 6 --mode linear --out-dir runs/binary
 python predict_probe.py --assay WGS --input examples/wgs.tsv \
   --head runs/binary/trained_head.npz --out runs/new_predictions.tsv
 ```
@@ -194,7 +194,7 @@ python oncobiome_bench/test_evaluate.py -v
 
 Record the full commit ID from `git rev-parse HEAD`, the [weight digests](../weights/SHA256SUMS.txt), assay, profiler and database versions alongside your outputs. The audit JSON also records the commit and package versions.
 
-To pin the code and weights for a repeat analysis, replace `COMMIT` in the commands below with that full ID. Run them immediately after the notebook setup and `%cd {package}`, before generating any results.
+To pin the code and weights in Colab for a repeat analysis, replace `COMMIT` in the commands below with that full ID. Run them immediately after the notebook setup and `%cd {package}`, before generating any results.
 
 ```text
 %%bash
