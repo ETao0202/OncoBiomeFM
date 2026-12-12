@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 924 222" width="924" height="222" role="img" aria-labelledby="title desc">
+<title id="title">The same genus abundance can hide a change in species composition</title>
+<desc id="desc">Two synthetic shotgun profiles swap Roseburia inulinivorans and Roseburia intestinalis between 40 and 10 percent. Faecalibacterium prausnitzii stays at 50 percent. The largest absolute coordinate difference is 0.0987 in the fused embedding and zero in the shared embedding.</desc>
+<rect x="1" y="1" width="922" height="220" rx="12" fill="#F6F9FC" stroke="#D4DFEA"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#162F45">
+  <text x="25" y="34" font-size="19" font-weight="bold">Two synthetic WGS profiles</text>
+  <g font-size="16" font-weight="bold">
+    <text x="26" y="83">A</text><text x="26" y="131">B</text>
+    <path fill="#135F89" d="M54 59h168v36H54zM54 107h42v36H54z"/>
+    <path fill="#9D3955" d="M222 59h42v36h-42zM96 107h168v36H96z"/>
+    <path fill="#DCE5EF" d="M264 59h210v36H264zM264 107h210v36H264z"/>
+    <g text-anchor="middle">
+      <g fill="#FFFFFF" font-size="15">
+        <text x="138" y="82">40%</text><text x="243" y="82">10%</text>
+        <text x="75" y="130">10%</text><text x="180" y="130">40%</text>
+      </g>
+      <text x="369" y="82">50%</text><text x="369" y="130">50%</text>
+    </g>
+  </g>
+  <g font-size="15" font-style="italic">
+    <circle cx="32" cy="171" r="6" fill="#135F89"/><text x="45" y="176">R. inulinivorans</text>
+    <circle cx="184" cy="171" r="6" fill="#9D3955"/><text x="197" y="176">R. intestinalis</text>
+    <circle cx="329" cy="171" r="6" fill="#DCE5EF" stroke="#71859C"/><text x="342" y="176">F. prausnitzii</text>
+  </g>
+  <text x="25" y="203" font-size="15" fill="#425B71">Total <tspan font-style="italic">Roseburia</tspan> abundance stays at 50%.</text>
+  <path d="M501 23v176" stroke="#CBD9E5"/>
+  <text x="528" y="34" font-size="19" font-weight="bold">Largest change in one coordinate</text>
+  <g font-size="16" font-weight="bold">
+    <text x="528" y="83">Fused</text><text x="528" y="131">Shared</text>
+    <text x="897" y="83" text-anchor="end" fill="#254462">0.0987</text>
+    <text x="897" y="131" text-anchor="end" fill="#254462">0.0000</text>
+  </g>
+  <g stroke="#D6E0E9"><path d="M620 55v96M720 55v96M820 55v96"/><path d="M620 77h200M620 125h200"/></g>
+  <path d="M620 77H817.368" stroke="#254462" stroke-width="4"/>
+  <circle cx="817.368" cy="77" r="6.5" fill="#254462"/>
+  <path d="M620 117l8 8-8 8-8-8z" fill="#254462"/>
+  <g fill="#425B71" font-size="15">
+    <g text-anchor="middle"><text x="620" y="174">0</text><text x="720" y="174">0.05</text><text x="820" y="174">0.10</text></g>
+    <text x="528" y="203">128 fused coordinates · 64 shared coordinates</text>
+  </g>
+</g>
+</svg>
