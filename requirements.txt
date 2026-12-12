@@ -1,1 +1,2 @@
+# Optional neural adaptation and native attribution also require PyTorch.
 -r requirements-cpu.txt

@@ -4,8 +4,8 @@ import json
 import numpy as np
 import pandas as pd
 from scipy.special import expit
-from hybrid_attribution import shared_embedding, hybrid_logits, write_explanations
-from profiles import prepare
+from oncobiome.hybrid_attribution import shared_embedding, hybrid_logits, write_explanations
+from oncobiome.profiles import prepare
 
 
 def score_genera(path,release,orientation,source=None,space="auto",attributions=None,top_k=20):

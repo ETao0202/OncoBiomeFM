@@ -1,4 +1,4 @@
-"""Score a fecal abundance profile with a frozen v6/v6.1 head fitted on the chosen source assay."""
+"""Apply a frozen research model to a fecal abundance table."""
 import argparse
 import hashlib
 import json
@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.special import expit
-from inference import run, DEFAULT_RELEASE
-from profiles import prepare
+from oncobiome.inference import run, DEFAULT_RELEASE
+from oncobiome.profiles import prepare
 
 
 def project_shared_cpu(x, schema):
@@ -90,15 +90,15 @@ def score(input_tsv, assay, release=DEFAULT_RELEASE, orientation="auto",
 
     if attributions is not None:
         if space == "cross_v2":
-            from hybrid_attribution import write_explanations
+            from oncobiome.hybrid_attribution import write_explanations
             with np.load(release / "inference.npz", allow_pickle=False) as weights:
                 write_explanations(panel, schema, dict(weights), pack, assay, source,
                                    mat @ coef + intercept, results.index, valid, top_k, attributions)
             return results
         attr_space, attr_coef, attr_intercept = space, coef, intercept
         import torch
-        from attribution import explain, names
-        from v6_model import KrisEncoder
+        from oncobiome.attribution import explain, names
+        from oncobiome.v6_model import KrisEncoder
         x, flags, _ = prepare(input_tsv, assay, schema, orientation)
         model = KrisEncoder(schema).eval().requires_grad_(False)
         with np.load(release / "inference.npz") as f:
@@ -151,12 +151,12 @@ def arguments(description, scoring=False):
         p.add_argument("--task", choices=["tumor-control", "tumor-site"], default="tumor-control")
         p.add_argument("--source-assay", choices=["WGS", "16S"], help="Assay used to train the source-only research head.")
         p.add_argument("--space", choices=["auto", "fused128", "shared64", "cross_v2"], default="auto")
-        p.add_argument("--attributions", type=Path, help="Output file for largest signed logit contributions (requires torch).")
+        p.add_argument("--attributions", type=Path, help="Export taxon contributions. Native integrated gradients require PyTorch.")
         p.add_argument("--top-k", type=int, default=20)
     return p.parse_args()
 
 
 if __name__ == "__main__":
     a = arguments(__doc__, scoring=True)
-    from entrypoints import scores
+    from oncobiome.entrypoints import scores
     scores(a).to_csv(a.out, sep="\t", na_rep="NA")

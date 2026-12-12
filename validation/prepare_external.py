@@ -10,8 +10,8 @@ import pandas as pd
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from inference import DEFAULT_RELEASE,run
-from profiles import prepare
+from oncobiome.inference import DEFAULT_RELEASE,run
+from oncobiome.profiles import prepare
 import json
 
 

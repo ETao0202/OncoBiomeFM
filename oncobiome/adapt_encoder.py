@@ -10,8 +10,8 @@ from torch import nn
 from torch.nn import functional as F
 from sklearn.metrics import f1_score, mean_absolute_error, r2_score, roc_auc_score, average_precision_score
 from scipy.stats import spearmanr
-from profiles import prepare
-from v6_model import KrisEncoder
+from oncobiome.profiles import prepare
+from oncobiome.v6_model import KrisEncoder
 
 BRANCHES=("native.","lineage.","shared_net.","fusion.")
 

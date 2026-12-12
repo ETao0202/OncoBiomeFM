@@ -1,3 +1,4 @@
+# Python 3.12 reference environment for inference and evaluation
 numpy==1.26.4
 pandas==2.2.3
 scipy==1.13.1

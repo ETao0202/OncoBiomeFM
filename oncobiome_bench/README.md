@@ -1,22 +1,29 @@
-# Compare predictions on a registered task
+# Compare models on the same samples
 
-The task manifest binds each prediction to a fold, evaluation cell, sample, binary label and linked study group. Its SHA-256 is recorded in the track JSON. Use independently frozen manifests before collecting predictions for prospective comparisons. In the retrospective CMD3 comparison, the study register and source protocol predate this manifest export. Participants submit scores only. Labels and study linkage come from the task owner.
+[Run a synthetic comparison in Colab](../docs/workflows.md#evaluate-predictions) · [Example manifest](example/manifest.tsv) · [Example predictions](example/reference.tsv)
+
+Use a registered task for paired comparisons. Each model supplies a prediction for exactly the same samples in each fold and evaluation cell. The study group and outcome come from the manifest.
+
+| Input | Required fields |
+|---|---|
+| Prediction TSV for each model | `fold`, `cell`, `sample_id`, `score` |
+| Manifest TSV | `fold`, `cell`, `sample_id`, `linked_group`, `label` |
+| [Track JSON](example/track.json) | `name`, `manifest`, `manifest_sha256`, `bootstrap_seed` |
+
+## Example
+
+Run this block from the project root in the [notebook](../docs/workflows.md). It uses synthetic data.
 
 ```bash
-python oncobiome_bench/compare_registered.py --track track.json \
-  --predictions KrisEncoder kris.tsv --predictions Comparator comparator.tsv \
-  --reference KrisEncoder --out comparison.json
+python oncobiome_bench/compare_registered.py \
+  --track oncobiome_bench/example/track.json --reference reference \
+  --predictions reference oncobiome_bench/example/reference.tsv \
+  --predictions alternative oncobiome_bench/example/alternative.tsv \
+  --out comparison.json
 ```
 
-Each prediction TSV has four columns: `fold`, `cell`, `sample_id`, and `score`. The manifest has the first three columns and `linked_group` and `label`. Track JSON contains `name`, `manifest`, `manifest_sha256`, and `bootstrap_seed`. The CLI rejects duplicate keys, non-finite scores and differing sample sets. Each estimable cell contributes a within-cell AUROC and average precision. Cells within a linked group are averaged, then groups receive equal weight. Differences use the same resampled groups for both models. One-group comparisons have no across-group interval. The report records one-class cells and input hashes. The evaluator checks score alignment; training-data and accession overlap require a separate model-specific audit.
+## Interpreting the comparison
 
-To test the interface using only the synthetic fixture from this directory:
+The evaluator checks the manifest digest and rejects duplicate keys, incomplete predictions and non-finite scores. It calculates AUROC and average precision within each eligible cell, averages cells within a linked study group, then gives each group equal weight. Both models use the same resampled groups. One group alone cannot provide an across-group interval. The output records input hashes and identifies single-class cells.
 
-```bash
-python compare_registered.py --track example/track.json \
-  --predictions reference example/reference.tsv \
-  --predictions alternative example/alternative.tsv \
-  --reference reference --out comparison.json
-```
-
-For a descriptive summary of one submitted cohort, use `evaluate_benchmark.py --predictions scores.tsv --out summary.json`. Only a registered task supports paired comparison.
+Freeze the manifest before collecting predictions for a prospective comparison. Audit training overlap separately, including repeated specimens and related studies. For a descriptive summary of your own cohort, [evaluate_benchmark.py](evaluate_benchmark.py) accepts `sample_id`, `study`, `label` and `score` columns.

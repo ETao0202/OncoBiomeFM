@@ -11,7 +11,7 @@ import pandas as pd
 
 def main(repo):
     sys.path.insert(0,str(repo))
-    from inference import run
+    from oncobiome.inference import run
     schema=json.loads((repo/"weights/schema.json").read_text())
     names=["WGS|B|Roseburia_inulinivorans","WGS|B|Roseburia_intestinalis","WGS|B|Faecalibacterium_prausnitzii"]
     first,second=[schema["names"].index(n) for n in names[:2]]

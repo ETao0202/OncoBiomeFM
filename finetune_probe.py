@@ -18,7 +18,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 
-from inference import DEFAULT_RELEASE, run
+from oncobiome.inference import DEFAULT_RELEASE, run
 
 
 def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT_RELEASE,
@@ -88,7 +88,7 @@ def fit_probe(input_tsv, assay, labels_tsv, target_col, out_dir, release=DEFAULT
     metrics = dict(task=task, space=space, assay=assay, cv=cv_mode, n_samples=int(len(X)))
     if mode in {"lora","full"}:
         if space!="fused128":raise ValueError("Encoder adaptation requires fused128.")
-        from adapt_encoder import adapt
+        from oncobiome.adapt_encoder import adapt
         return adapt(input_tsv,assay,release,orientation,ids,y_ser,splits,task,mode,out_dir,metrics,epochs,rank)
     if mode!="linear": raise ValueError("Unknown fitting mode.")
     binding=dict(assay=assay,mode=mode,base_sha256=hashlib.sha256((Path(release)/"inference.npz").read_bytes()).hexdigest())

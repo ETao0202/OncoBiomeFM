@@ -32,8 +32,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scores", nargs="?")
     parser.add_argument("labels", nargs="?")
-    parser.add_argument("--scores", dest="score_option")
-    parser.add_argument("--labels", dest="label_option")
+    parser.add_argument("--scores", dest="score_option", help="TSV with sample_id and research_score")
+    parser.add_argument("--labels", dest="label_option", help="TSV with the same sample IDs and binary label")
     args = parser.parse_args()
     if args.score_option is not None or args.label_option is not None:
         if args.scores or args.labels or not (args.score_option and args.label_option):

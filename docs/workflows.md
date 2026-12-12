@@ -2,15 +2,15 @@
 
 [Home](../README.md) · [Inputs](#input-formats) · [Retrieval](#find-similar-samples) · [Transfer](#transfer-and-explain-a-score) · [Custom outcomes](#fit-and-reuse-a-probe) · [Tests](#verify-the-software)
 
-Run the [installation steps](../README.md#run-locally) first. All commands below start in the repository root with the virtual environment active. Use the bundled examples before substituting your own files. Each section writes to `runs/`, which Git ignores. Repeating a command can replace an output with the same name.
+Open [OncoBiomeFM in Colab](https://colab.research.google.com/github/ETao0202/OncoBiomeFM/blob/main/notebooks/OncoBiomeFM.ipynb), run the first code cell to define `package`, then run `%cd {package}` in a new cell.
+
+For each Bash block below, start a new code cell with `%%bash` on the first line and paste the commands underneath. Run this first block once to create the output folder. Repeating a command can replace files with the same name.
 
 ```bash
 mkdir -p runs
 ```
 
-## Windows setup
-
-On Windows PowerShell, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1` in place of the two environment commands. Create the output directory with `New-Item -ItemType Directory -Force runs`. The multiline examples below use Bash continuation characters. In PowerShell, join those lines and remove the trailing backslashes. The verification run used macOS and Python 3.12.
+The examples use synthetic profiles. Use only tables approved for processing in a hosted notebook. To download a result, run `from google.colab import files` and `files.download("runs/rows.tsv")` in a Python cell after replacing the filename with your chosen output.
 
 ## Input formats
 
@@ -27,15 +27,27 @@ Supply one assay per file. The first column contains unique sample IDs for sampl
 ```bash
 python score.py --assay WGS --input examples/wgs_taxa_rows.tsv --taxa-in-rows --out runs/rows.tsv
 python examples/check_scores.py runs/rows.tsv examples/wgs_expected.tsv
-python embed.py --assay WGS --input examples/wgs_genus.tsv --level genus --out runs/genera.tsv
 python embed.py --assay 16S --input examples/16s.tsv --out runs/16s.tsv
 python embed.py --assay ITS --input examples/its.tsv --out runs/its.tsv
 python score.py --assay ITS --input examples/its.tsv --out runs/its_coverage.tsv
 ```
 
-The first two commands verify that switching the table orientation and using lineage labels preserves the example scores. Genus-only WGS yields 64 shared columns. ITS has 128 fused coordinates, missing shared coordinates and status `no_validated_ITS_head` in the coverage file.
+The first two commands verify that switching the table orientation and using lineage labels preserves the example scores. ITS accepts bare fungal genus names, panel IDs or genus-level fungal lineages. Its output has 128 fused coordinates, missing shared coordinates and the status `no_validated_ITS_head` alongside a missing research score.
 
-**Coverage has two denominators.** `matched_feature_fraction` counts matched nonzero input features relative to all nonzero features at the selected rank. `matched_abundance_fraction` measures the fraction of input abundance they account for. For example, one abundant matched feature can yield high abundance coverage even when most names are absent from the vocabulary. The parser computes these fractions before normalization. `matched_nonzero_taxa` counts nonzero panel entries after processing. WGS bacteria and fungi are normalized separately. The parser removes fungal entries below 1% of within-fungal abundance and renormalizes the remainder.
+### WGS reported at genus level
+
+When WGS species abundances are unavailable, specify `--level genus`. The first two commands use the 64-dimensional shared representation. The third applies the 16S-trained transfer model and exports genus contributions. None of these steps reconstructs species abundances.
+
+```bash
+python embed.py --assay WGS --input examples/wgs_genus.tsv --level genus --out runs/genera.tsv
+python score.py --assay WGS --input examples/wgs_genus.tsv --level genus --out runs/genus_scores.tsv
+python score.py --assay WGS --input examples/wgs_genus.tsv --level genus --source-assay 16S \
+  --attributions runs/genus_taxa.tsv --out runs/genus_transfer.tsv
+```
+
+### Check coverage
+
+`matched_feature_fraction` counts matched nonzero input features relative to all nonzero features at the selected rank. `matched_abundance_fraction` measures the fraction of input abundance they account for. For example, one abundant matched feature can yield high abundance coverage even when most names are absent from the vocabulary. The parser computes these fractions before normalization. `matched_nonzero_taxa` counts nonzero panel entries after processing. WGS bacteria and fungi are normalized separately. The parser removes fungal entries below 1% of within-fungal abundance and renormalizes the remainder.
 
 | Symptom | What to check |
 |---|---|
@@ -71,20 +83,25 @@ python score.py --input examples/wgs.tsv --assay WGS --source-assay 16S \
 
 The default `cross_v2` model combines the shared embedding with a centered log-ratio transform of genus abundance. Its explanations run with the standard CPU dependencies. To reconstruct a sample's score, add `reference_score` once, all its displayed `signed_score_contribution` values, and `omitted_score_sum` once. Check against `research_score` in the corresponding score table.
 
-**Optional native attribution.** With PyTorch installed, same-assay integrated gradients explain the native model on the logit scale. The following example uses the PyTorch version tested on macOS with Python 3.12.
+**Optional native attribution.** With PyTorch installed, same-assay integrated gradients explain the native model on the logit scale. Skip this example if PyTorch is unavailable.
 
 ```bash
-python -m pip install torch==2.5.1
 python score.py --assay WGS --input examples/wgs.tsv \
   --attributions runs/native_ig.tsv --out runs/native.tsv
 ```
 
-For a perturbation experiment, halve one observed taxon's input abundance. The [sensitivity guide](../Sensitivity.md) describes normalization and two-taxon contrasts. A score change describes model behavior under a modified input.
+### Test sensitivity to abundance changes
+
+Halve one observed taxon's abundance and compare the same-assay scores before and after the change.
 
 ```bash
 python perturb_simulate.py --input examples/wgs.tsv --assay WGS \
   --change 'WGS|B|Phocaeicola_vulgatus' 0.5 --out runs/sensitivity.tsv
 ```
+
+The multiplier applies before within-kingdom normalization and WGS fungal filtering. Off-panel abundances stay in the input. A zero multiplier removes a feature. If that leaves no matched features, the modified score is missing and `status` records the reason. For transposed input, add `--taxa-in-rows`.
+
+Add a second `--change TAXON MULTIPLIER` to compare two changes separately and together. The `pair_interaction_score` is the joint score shift minus the sum of the two individual shifts. It measures model sensitivity and cannot predict treatment response.
 
 ## Fit and reuse a probe
 
@@ -106,7 +123,7 @@ python predict_probe.py --assay WGS --input examples/wgs.tsv \
 | A continuous outcome | `--target age --task regression --out-dir runs/age` |
 | An optional low-rank adapter | `--mode lora --epochs 1 --out-dir runs/lora` with PyTorch and fused inputs |
 
-See [probe definitions](../Probe_usage.md) for additional training modes. A publicly pretrained encoder may have seen samples that a downstream splitter holds out.
+The linear probe keeps the encoder frozen. With PyTorch and fused inputs, `--mode lora` fits a rank-four update to the final fusion projection by default, along with the task predictor. Use `--mode full` to update all encoder branches. Both modes use a fixed epoch budget. Downstream folds alone cannot rule out exposure to held-out samples during pretraining.
 
 ## Clinical fusion and longitudinal analysis
 
@@ -117,12 +134,15 @@ python embed.py --assay WGS --input examples/cohort_wgs.tsv --out runs/cohort.ts
 python multimodal_fusion.py --embeddings runs/cohort.tsv \
   --clinical examples/cohort_meta.tsv --clinical-cols age --study-col study \
   --out runs/fusion.json
-python longitudinal_trajectory.py --embeddings runs/cohort.tsv \
+python score.py --assay WGS --input examples/cohort_wgs.tsv --out runs/visit_scores.tsv
+python longitudinal_trajectory.py --embeddings runs/cohort.tsv --scores runs/visit_scores.tsv \
   --metadata examples/cohort_meta.tsv --study-col study \
   --out-tsv runs/visits.tsv --out-json runs/visits.json
 ```
 
-Check for `n_embedding_dims = 128` in the fusion output and `n_paired_subjects = 24` in the trajectory summary. Fusion needs binary labels, observed study groups and complete fused coordinates. Use at least three independent groups. Longitudinal metadata needs `sample_id`, `subject_id` and a consistent numeric or ISO-date `timepoint`. The distance between visits has no inherent direction of disease progression.
+Check for `n_embedding_dims = 128` in the fusion output and `n_paired_subjects = 24` in the trajectory summary. Fusion needs binary labels, observed study groups and complete fused coordinates. Use at least three independent groups. Longitudinal metadata needs `sample_id`, `subject_id` and a consistent numeric or ISO-date `timepoint`. Each subject needs unambiguous first and last visits. The distance between visits has no inherent direction of disease progression.
+
+`delta_score` is the last score minus the first. The study bootstrap gives each study equal weight. For an unadjusted comparison of two response groups, add `--group-col` followed by a metadata column with a consistent group per subject.
 
 ## Explore known tumor cohorts
 
@@ -131,7 +151,7 @@ python score.py --task tumor-site --assay WGS --input examples/wgs.tsv --out run
 python score.py --task tumor-site --assay 16S --input examples/16s.tsv --out runs/16s_sites.tsv
 ```
 
-Each row contains six relative weights for breast, colorectal, gynecologic, lung, melanoma and pancreas labels. They sum to one even when the true label lies outside this set. Restrict this exploratory comparison to annotated tumor cohorts with native WGS or 16S input. The model has no validated use for locating an unknown primary.
+Each row contains six relative weights for breast, colorectal, gynecologic, lung, melanoma and pancreas labels. They sum to one even when the true label lies outside this set. The class-balanced fit means these weights do not estimate population prevalence. Restrict this exploratory comparison to annotated tumor cohorts with native WGS or 16S input. The model has no validated use for locating an unknown primary.
 
 ## Evaluate predictions
 
@@ -165,11 +185,24 @@ python oncobiome_bench/test_evaluate.py -v
 
 | Check | Success criterion |
 |---|---|
-| Smoke test | Weight hashes, the WGS and 16S reference scores, ITS handling and both local six-site HTTP calls pass. |
-| CPU audit | The parent process prints `CPU audit passed`. The deliberate `registered_missing_sample` rejection is an expected negative control. Run from a Git clone so the audit can record the commit. |
+| Smoke test | The command verifies weight hashes, WGS and 16S reference scores, embedding dimensions for all three assays and genus-only WGS, missing ITS scores, and six site weights summing to one for WGS and 16S. |
+| CPU audit | The parent process prints `CPU audit passed`. The deliberate `registered_missing_sample` rejection is an expected negative control. |
 | Species swap | The shared difference is below 0.000001. The fused difference exceeds 0.0001. |
 | Benchmark tests | The unit tests finish with `OK`. |
 
-Record the commit, the [weight digests](../weights/SHA256SUMS.txt), the assay and the profiler version with your outputs. The [archived CPU record](../validation/public_main_cpu.json) documents an earlier public commit. The checks above run against your checkout.
+### Reproduce a run
+
+Record the full commit ID from `git rev-parse HEAD`, the [weight digests](../weights/SHA256SUMS.txt), assay, profiler and database versions alongside your outputs. The audit JSON also records the commit and package versions.
+
+To pin the code and weights for a repeat analysis, replace `COMMIT` in the commands below with that full ID. Run them immediately after the notebook setup and `%cd {package}`, before generating any results.
+
+```text
+%%bash
+git fetch --depth 1 origin COMMIT
+git switch --detach FETCH_HEAD
+git rev-parse HEAD
+```
+
+Confirm that the printed ID matches the saved commit before proceeding.
 
 [Return to the project overview](../README.md)

@@ -2,17 +2,21 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+.ipynb_checkpoints/
 runs/
-slurm-*.out
+OncoBiomeFM_outputs/
+*.out
+*.log
 *.pt
 *.joblib
 *.npz
 *.npy
-05_Kris/
-data_prepared_v2/
-results_kris_*/
+[0-9][0-9]_*/
+data_prepared*/
+results_*/
+checkpoints*/
+reference_atlas.*
 
 !weights/inference.npz
 !weights/transfer_heads.npz
-
 !weights/tumor_site.npz

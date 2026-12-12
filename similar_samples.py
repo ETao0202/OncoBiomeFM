@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from inference import DEFAULT_RELEASE, run
+from oncobiome.inference import DEFAULT_RELEASE, run
 
 COLUMNS=["query_sample","rank","neighbor_sample","cosine_similarity","space",
          "valid_candidates","top1_minus_second","query_assay","reference_assay"]

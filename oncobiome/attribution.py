@@ -2,7 +2,7 @@
 import numpy as np
 import torch
 from torch.nn import functional as F
-from v6_model import length_scale
+from oncobiome.v6_model import length_scale
 
 
 def parts(model,x,flags):

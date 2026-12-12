@@ -1,3 +1,0 @@
-kingdom	n_wgs_samples	n_vocab_taxa	frac_samples_nonzero	median_detected_taxa_per_sample	mean_matrix_density
-WGS_Bacteria	4744	1923	0.9905143338954469	181.0	0.09647920486802608
-WGS_Fungi	4744	75	0.9997892074198989	22.0	0.2885609893198426

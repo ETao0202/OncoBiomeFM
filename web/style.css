@@ -1,1 +1,47 @@
-:root{font-family:"Inter",system-ui,sans-serif;color:#123b3c;background:#f2f5f0;font-size:16px}*{box-sizing:border-box}body{margin:0}header,main{max-width:1120px;margin:auto;padding:0 4vw}header{display:flex;align-items:center;justify-content:space-between;height:84px;border-bottom:1px solid #ccd6ce}header strong{font-size:22px;letter-spacing:-.065em}a{color:#00675d;text-underline-offset:4px}nav{display:flex;gap:24px}nav a{text-decoration:none;font-size:.9rem}.intro{padding:46px 0 32px;display:grid;grid-template-columns:1.25fr 1fr;gap:6%;align-items:end}h1{font-family:"Georgia",serif;font-weight:400;font-size:clamp(2.9rem,7.7vw,5.4rem);line-height:.96;letter-spacing:-.066em;margin:0}p{color:#465c59;line-height:1.55}.intro p{max-width:450px;margin-bottom:4px}.tool{display:grid;grid-template-columns:1fr 1fr;background:white;border:1px solid #c9d7cb;border-radius:16px;overflow:hidden}.tool>div{padding:clamp(22px,3.4vw,40px)}h2{letter-spacing:-.04em;margin:0;font-size:1.5rem}.results{background:#e4eee5}label{display:block;font-size:.9rem;font-weight:650;margin-top:15px}select,input{display:block;width:100%;font:inherit;margin-top:6px;padding:9px 10px;border:1px solid #a2b5ae;border-radius:6px;background:#fcfdfa;color:#123b3c}.actions,.downloads{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}button,.downloads a{border:1px solid #085950;background:#085950;color:white;font:inherit;font-weight:600;padding:10px 15px;border-radius:7px;cursor:pointer;text-decoration:none}button:disabled{opacity:.45;cursor:default}.secondary,.downloads a{background:transparent;color:#085950}canvas{width:100%;height:auto}footer{padding:24px 0 44px;color:#596960;font-size:.85rem}footer a{float:right}:focus-visible{outline:3px solid #cf7a14;outline-offset:2px}@media(max-width:700px){.intro,.tool{grid-template-columns:1fr}.intro{gap:14px;padding:34px 0 22px}nav{gap:12px}header{height:66px}header strong{font-size:18px}.results{min-height:150px}}
+:root {font: 16px/1.5 system-ui, sans-serif; color: #123b3c; background: #f2f5f0}
+* {box-sizing: border-box}
+body {margin: 0}
+header, main {max-width: 1160px; margin: auto; padding: 0 4vw}
+header, footer, nav, .actions, .downloads {display: flex; align-items: center; gap: 12px}
+header, footer {justify-content: space-between; flex-wrap: wrap}
+header {padding-block: 20px; border-bottom: 1px solid #ccd6ce}
+header strong {font-size: 22px; letter-spacing: -.055em}
+a {color: #00675d; text-underline-offset: 4px}
+nav {gap: 24px}
+nav a {text-decoration: none; font-size: .94rem}
+a:hover {text-decoration: underline}
+.intro, .tool {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))}
+.intro {padding: 36px 0 28px; gap: 5%; align-items: center}
+h1 {font: 400 clamp(2.6rem, 5.3vw, 4.15rem)/1 Georgia, serif; letter-spacing: -.055em; margin: 0}
+p {color: #465c59}
+.intro p {max-width: 440px; margin: 0; line-height: 1.6}
+.tool {background: white; border: 1px solid #c9d7cb; border-radius: 16px; overflow: hidden}
+.tool>div {padding: clamp(22px, 3vw, 36px)}
+h2 {letter-spacing: -.035em; margin: 0; font-size: 1.45rem}
+.results {background: #e4eee5}
+label {display: block; font-size: .9rem; font-weight: 600; margin-top: 14px}
+select, input {width: 100%; margin-top: 5px; padding: 9px; border: 1px solid #a2b5ae; border-radius: 6px; background: #fcfdfa; color: #123b3c; font: inherit; font-weight: 400}
+#hint {margin: 6px 0 0; font-size: .86rem}
+#help {border-top: 1px solid #bfcec3; margin-top: 24px; padding-top: 22px; font-size: .94rem}
+#status {color: #153c36; margin-bottom: 6px}
+#coverage {font-size: .9rem; margin: 0 0 14px}
+table {width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; border-collapse: collapse}
+th, td {text-align: right; padding: 6px 0 6px 10px; border-bottom: 1px solid #bfcec3}
+th:first-child, td:first-child {text-align: left; padding-left: 0; overflow-wrap: anywhere}
+.actions, .downloads {flex-wrap: wrap; margin-top: 20px}
+button, .downloads a {border: 1px solid #085950; background: #085950; color: white; font: inherit; font-size: .94rem; font-weight: 600; padding: 10px 14px; border-radius: 7px; cursor: pointer; text-decoration: none}
+button:disabled {opacity: .5; cursor: default}
+.secondary, .downloads a {background: transparent; color: #085950}
+button:enabled:hover, .downloads a:hover {background: #033d37; color: white; text-decoration: none}
+canvas {width: 100%; height: auto; margin-top: 16px}
+footer {padding: 22px 0 40px; color: #526661; font-size: .9rem}
+:focus-visible {outline: 3px solid #cf7a14; outline-offset: 2px}
+@media (max-width: 760px) {
+  .intro, .tool {grid-template-columns: minmax(0, 1fr)}
+  .intro {gap: 14px; padding: 28px 0 22px}
+  nav {gap: 12px}
+  header strong {font-size: 18px}
+  .actions>*, .downloads>* {flex: 1 1 auto; text-align: center}
+  button, .downloads a {font-size: .88rem; padding: 10px}
+  select, input {font-size: 1rem}
+}

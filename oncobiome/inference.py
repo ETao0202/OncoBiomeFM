@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.special import erf, expit
-from profiles import prepare
+from oncobiome.profiles import prepare
 
-DEFAULT_RELEASE = Path(__file__).resolve().parent / "weights"
+DEFAULT_RELEASE = Path(__file__).resolve().parents[1] / "weights"
 
 
 def length_scale(x):
@@ -46,34 +46,16 @@ def run(path, assay, release=DEFAULT_RELEASE, orientation="auto"):
     z = np.full((len(x),128),np.nan,dtype=np.float32)
     shared = np.full((len(x),64),np.nan,dtype=np.float32)
     scores = np.full(len(x),np.nan)
-    if (release/"inference.npz").exists():
-        with np.load(release/"inference.npz",allow_pickle=False) as data:
-            weights = dict(data)
-        if str(weights["schema_sha256"]) != hashlib.sha256(schema_bytes).hexdigest():
-            raise ValueError("Weights and vocabulary do not match.")
-        for start in range(0,len(valid),128):
-            ids = valid[start:start+128]
-            z[ids], shared[ids] = cpu_encode(x[ids],flags[ids],schema,weights)
-        if assay!="ITS":
-            scaled = (z[valid].astype(float) - weights[assay+"_mean"]) / weights[assay+"_scale"]
-            scores[valid] = expit(scaled @ weights[assay+"_coef"] + weights[assay+"_intercept"])
-    else:
-        import torch
-        import joblib
-        from v6_model import KrisEncoder
-        saved = torch.load(release/"encoder.pt",map_location="cpu",weights_only=True)
-        if saved["schema_sha256"] != hashlib.sha256(schema_bytes).hexdigest():
-            raise ValueError("Weights and vocabulary do not match.")
-        model = KrisEncoder(schema); model.load_state_dict(saved["state"]); model.eval()
-        if assay!="ITS":
-            scaler, head = joblib.load(release/f"{assay}_KrisFM.joblib")
-        with torch.inference_mode():
-            for start in range(0,len(valid),128):
-                ids = valid[start:start+128]
-                zz,ss = model.encode(torch.from_numpy(x[ids]),torch.from_numpy(flags[ids]))
-                z[ids],shared[ids]=zz.numpy(),ss.numpy()
-                if assay!="ITS":
-                    scores[ids]=head.predict_proba(scaler.transform(z[ids]))[:,1]
+    with np.load(release/"inference.npz",allow_pickle=False) as data:
+        weights = dict(data)
+    if str(weights["schema_sha256"]) != hashlib.sha256(schema_bytes).hexdigest():
+        raise ValueError("Weights and vocabulary do not match.")
+    for start in range(0,len(valid),128):
+        ids = valid[start:start+128]
+        z[ids], shared[ids] = cpu_encode(x[ids],flags[ids],schema,weights)
+    if assay!="ITS":
+        scaled = (z[valid].astype(float) - weights[assay+"_mean"]) / weights[assay+"_scale"]
+        scores[valid] = expit(scaled @ weights[assay+"_coef"] + weights[assay+"_intercept"])
     if assay=="ITS":
         shared[:]=np.nan
         qc["score_status"]="no_validated_ITS_head"

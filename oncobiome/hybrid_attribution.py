@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from scipy.special import erf, expit
-from inference import length_scale
+from oncobiome.inference import length_scale
 
 
 def shared_embedding(panel, weights):

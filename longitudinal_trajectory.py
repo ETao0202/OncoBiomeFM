@@ -104,7 +104,8 @@ def run(embedding,metadata,score_col="research_score",group_col=None,study_col=N
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--embeddings",type=Path,required=True);p.add_argument("--metadata",type=Path,required=True)
+    p.add_argument("--embeddings", type=Path, required=True, help="Sample embeddings exported by the web app or embed.py")
+    p.add_argument("--metadata", type=Path, required=True, help="Table with sample_id, subject_id and timepoint")
     p.add_argument("--scores",type=Path);p.add_argument("--score-col",default="research_score")
     p.add_argument("--group-col");p.add_argument("--study-col")
     p.add_argument("--space",choices=["fused128","shared64"],default="fused128")

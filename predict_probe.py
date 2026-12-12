@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.special import expit, softmax
-from inference import DEFAULT_RELEASE, cpu_encode, run
-from profiles import prepare
+from oncobiome.inference import DEFAULT_RELEASE, cpu_encode, run
+from oncobiome.profiles import prepare
 
 
 def apply_probe(release,head,path,assay,orientation="auto"):

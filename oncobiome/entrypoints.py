@@ -1,6 +1,6 @@
 """Dispatch declared taxonomic resolution without imputing unobserved species."""
-from genus_input import score_genera
-from inference import run
+from oncobiome.genus_input import score_genera
+from oncobiome.inference import run
 
 
 def genus_only(a):
@@ -14,7 +14,7 @@ def scores(a):
     if a.task=="tumor-site":
         if genus_only(a) or a.source_assay is not None or a.space!="auto" or a.attributions is not None:
             raise ValueError("The tumor-site probe uses the same-assay native 128d representation.")
-        from tumor_site import site_scores
+        from oncobiome.tumor_site import site_scores
         return site_scores(a.input,a.assay,a.release,a.orientation)
     if not genus_only(a):
         try:

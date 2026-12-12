@@ -6,8 +6,8 @@ import tempfile
 
 import numpy as np
 import pandas as pd
-from inference import DEFAULT_RELEASE, run
-from profiles import feature, normalized, read_table
+from oncobiome.inference import DEFAULT_RELEASE, run
+from oncobiome.profiles import feature, normalized, read_table
 
 
 def simulate(input_file, assay, release, changes, taxa_in_rows=False):

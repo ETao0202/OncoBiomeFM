@@ -117,8 +117,10 @@ def evaluate(clinical, embedding, y, groups, n_splits):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ["embeddings","clinical","clinical-cols","study-col"]:
-        p.add_argument("--"+name,required=True)
+    p.add_argument("--embeddings", required=True, help="Table with sample_id and 128 fused coordinates")
+    p.add_argument("--clinical", required=True, help="Clinical table with sample IDs, labels and study groups")
+    p.add_argument("--clinical-cols", required=True, help="Comma-separated covariate names")
+    p.add_argument("--study-col", required=True, help="Group column for held-out validation")
     p.add_argument("--label-col",default="label")
     p.add_argument("--n-splits",type=int,default=5)
     p.add_argument("--out",type=Path)

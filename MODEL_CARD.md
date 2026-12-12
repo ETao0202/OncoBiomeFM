@@ -1,11 +1,30 @@
 # OncoBiomeFM model card
 
-This release contains the frozen KrisEncoder, full-atlas WGS and 16S research-score heads, cross-assay heads and a six-label head for exploratory analysis of known tumors. Fitting used fecal abundance profiles. The 128-dimensional fused embedding retains native features and their taxonomic context. The 64-dimensional shared embedding uses bacterial genera. WGS native inputs include bacterial and fungal species. 16S inputs are genus-level. The ITS interface returns fungal-genus embeddings and coverage.
+[Web app](https://etao0202.github.io/OncoBiomeFM/) · [Examples](README.md#bring-your-data) · [Analysis guide](docs/workflows.md)
 
-The research score ranks a profile relative to the training cases and controls. Absolute patient risk, clinical cutoffs, and localization of an unknown primary remain unvalidated. Model outputs can depend on the profiling pipeline and taxonomic coverage. The same specimen can receive different scores across assays. Disease-stage and treatment-response applications need independently labeled data.
+## Intended use
 
-The general-purpose weights shipped here include colorectal training data. Benchmarks that withhold the entire colorectal family require weights fitted to that exclusion. The benchmark evaluator compares predictions on a registered sample manifest, using linked study groups for paired uncertainty.
+OncoBiomeFM encodes fecal microbial abundance profiles for research. The model accepts taxon abundances produced by a profiling pipeline. Raw reads, clinical histories and sample identifiers are outside its feature set.
 
-Run `python smoke_release.py` for synthetic examples and `python audit_cpu.py . cpu-audit.json` for an executable check of the release. Both use the four pinned CPU dependencies. Individual taxon contributions describe the model score at its specified reference composition. Native integrated gradients and training the neural encoder require optional PyTorch.
+The [encoder](oncobiome/v6_model.py) combines measured taxa, their taxonomic lineages and bacterial genera shared between assays. The [pretraining procedure](oncobiome/pretrain.py) uses masked features and paired observations. The web app and Colab use the same [frozen parameters](weights/README.md).
 
-[Usage](README.md) · [Probe definitions](Probe_usage.md) · [Benchmark protocol](oncobiome_bench/README.md)
+| Input | Native vocabulary | Interpretation |
+|---|---|---|
+| Shotgun metagenomics (WGS) | 1,923 bacterial and 75 fungal species features | Fused coordinates can distinguish species within a genus. |
+| 16S rRNA amplicons | 726 bacterial genus features | A genus observation cannot identify individual species. |
+| ITS amplicons | 51 fungal genus features | The model exports embeddings and coverage. No ITS scoring head has been validated. |
+
+The vocabulary contains 2,775 native features and 2,305 lineage groups. The shared branch uses 163 bacterial genera. For WGS genus tables only the shared representation is available. Cross-assay comparisons require positive matched abundance among the shared genera.
+
+## Reading the outputs
+
+- **Research score.** A higher score indicates greater similarity to tumor-associated profiles in the training cohorts. Patient risk and clinical decision thresholds have not been validated.
+- **Transfer.** The arrow runs from the assay used to fit the scoring head to the input assay. A 16S → WGS analysis applies the 16S head to WGS data. The transfer model uses shared embeddings and centered log-ratio genus abundances. Its scores can differ from the default scores for the same table.
+- **Contributions.** For transfer, the reported values describe changes from a uniform reference averaged over two feature replacement orders. Add the reference and the omitted contribution once each to the sum of the displayed score contributions. The result recovers the transfer score within numerical tolerance. Attribution cannot establish causation.
+- **Site weights.** These six relative weights sum to one even for samples outside the label set. They are for exploratory comparisons in known tumor cohorts. Localization of an unknown primary has not been validated.
+
+## Evaluation limits
+
+The supplied encoder was fitted using colorectal profiles. An evaluation of transfer to an unseen cancer family must exclude that family and its linked studies during fitting. A held-out split for a new prediction head alone cannot establish that independence.
+
+Coverage and the profiling pipeline can affect the same sample's score. Record the assay, profiler and database release. Review the [external evaluation protocol](validation/PROTOCOL.md), [cohort summaries](validation/external_summary.tsv) and [matched comparison with MBEmbed](validation/mbembed_summary.tsv) separately from the [synthetic software checks](docs/workflows.md#verify-the-software). The synthetic tables test software behavior and carry no evidence of predictive performance.

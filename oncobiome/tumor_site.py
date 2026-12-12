@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from scipy.special import softmax
 
-from inference import run
+from oncobiome.inference import run
 
 
 def site_scores(path,assay,release,orientation="auto"):

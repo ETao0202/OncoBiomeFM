@@ -1,3 +1,4 @@
+"""Reference pretraining loop for prepared multi-assay feature matrices."""
 import argparse
 import hashlib
 import json
@@ -6,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from v6_model import KrisEncoder
+from oncobiome.v6_model import KrisEncoder
 
 
 def flags(m):

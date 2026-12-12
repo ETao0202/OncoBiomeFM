@@ -120,8 +120,8 @@ def audit(repo, work):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("repo", type=Path)
-    p.add_argument("out", type=Path)
+    p.add_argument("repo", type=Path, help="Git checkout containing the model and examples")
+    p.add_argument("out", type=Path, help="Output JSON with commit, versions and test results")
     args = p.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         result = audit(args.repo.resolve(), Path(tmp))
